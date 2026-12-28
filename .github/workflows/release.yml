@@ -74,7 +74,7 @@ jobs:
     runs-on: >-
       ${{ matrix.runner == 'macos-26' &&
           (inputs.use_rig || vars.LOCAPORT_RIG_MACOS == 'true') &&
-          'rig-macos-latest' || matrix.runner }}
+          'rig-build-macos-latest' || matrix.runner }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +89,9 @@ jobs:
           if [[ "${{ matrix.runner }}" == macos-15-intel ]]; then expected=x86_64; fi
           [[ $(uname -m) == "$expected" ]] || { echo "Expected $expected"; exit 1; }
           for tool in codesign ditto hdiutil; do command -v "$tool"; done
+          if [[ "$expected" == arm64 ]] && /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta is available for Intel testing."
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'

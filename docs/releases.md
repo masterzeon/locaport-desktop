@@ -29,7 +29,7 @@ After five total attempts, check the annotations and use **Re-run failed jobs** 
 
 ## Alternate Apple Silicon runner
 
-GitHub hosts all jobs by default. To use [Rig](https://userig.app/mac-runners), connect the Rig Runners GitHub App to this repository and confirm its free allowance and spending limit. Select **Use the connected Rig runner for Apple Silicon** on a manual run. This requests `rig-macos-latest` for the ARM64 build. The Intel build still needs a GitHub-hosted Intel Mac. The job with permission to create the draft stays on GitHub-hosted Ubuntu.
+GitHub hosts all jobs by default. To use [Rig](https://userig.app/mac-runners), connect the Rig Runners GitHub App to this repository and confirm its free allowance and spending limit. Select **Use the connected Rig runner for Apple Silicon** on a manual run. This requests `rig-build-macos-latest` for the ARM64 build. The Intel build still needs a GitHub-hosted Intel Mac. The job with permission to create the draft stays on GitHub-hosted Ubuntu.
 
 For future tag builds, set the Actions repository variable `LOCAPORT_RIG_MACOS` to `true` only after a successful test. Delete the variable to restore GitHub-hosted Apple Silicon builds. A rerun of an older workflow keeps its original configuration.
 
