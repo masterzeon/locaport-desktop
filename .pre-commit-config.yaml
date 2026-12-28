@@ -12,6 +12,7 @@ repos:
       - id: detect-private-key
       - id: check-json
       - id: check-yaml
+      - id: check-toml
       - id: check-ast
       - id: end-of-file-fixer
       - id: trailing-whitespace
@@ -19,8 +20,19 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # v0.17.8
     hooks:
+      - id: ruff-format
+        types_or: [file]
+        files: '\.(pyi?|spec)$'
+        args: [--config=ruff.toml, --extension=spec:python]
       - id: ruff-check
-        args: [--isolated, --target-version=py312, '--select=E4,E7,E9,F,I,C4,TRY004', --fix]
+        args: [--config=ruff.toml, --fix]
+  - repo: https://github.com/PyCQA/flake8
+    rev: 960c1d286190804104f7255b97da034446fdaac3  # 7.5.0
+    hooks:
+      - id: flake8
+        types: [file]
+        files: '\.(pyi?|spec)$'
+        args: [--isolated, --select=E501, --max-line-length=79]
   - repo: local
     hooks:
       - id: javascript-syntax

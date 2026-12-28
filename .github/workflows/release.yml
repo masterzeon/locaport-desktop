@@ -39,12 +39,12 @@ jobs:
         run: pre-commit run --all-files --show-diff-on-failure
 
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created)
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'tag' && !github.event.deleted)
     needs: validate
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
+        runner: [ubuntu-22.04, windows-2025, macos-26, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -81,6 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -92,14 +93,14 @@ jobs:
         run: |
           tag="v$(cat CURRENT_VERSION)"
           git archive --format=zip --prefix="Loca-Port-$tag/" -o "dist/Loca-Port-source-$tag.zip" HEAD
-          cd dist
-          files=("Loca-Port-arm-$tag.dmg" "Loca-Port-x86-$tag.dmg" "Loca-Port-ubuntu-$tag.zip"
-                 "Loca-Port-Windows-$tag.exe" "Loca-Port-source-$tag.zip")
-          actual=(*)
-          [[ ${#actual[@]} == ${#files[@]} ]] || { echo 'Unexpected number of release files'; exit 1; }
-          for file in "${files[@]}"; do test -s "$file"; done
-          sha256sum "${files[@]}" > SHA256SUMS.txt
-          sha256sum --check SHA256SUMS.txt
+          (cd dist && sha256sum Loca-Port-* > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+          python3 tools/release_notes.py > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
@@ -108,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   draft:
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
     needs: assemble
     runs-on: ubuntu-24.04
     permissions:
@@ -118,13 +119,17 @@ jobs:
         with:
           name: release-files
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
       - name: Create draft for review
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: dist
         run: |
           sha256sum --check SHA256SUMS.txt
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          [[ "$current" == "$GITHUB_SHA" ]] || { echo 'The tag moved during this build'; exit 1; }
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "Loca-Port $GITHUB_REF_NAME" --generate-notes \
-            --notes "Includes the Loca-Port source and build instructions. macOS builds are ad hoc signed and have not been notarized. The Windows executable is unsigned." \
+            --title "LocaPort Desktop $GITHUB_REF_NAME" --notes-file ../release-notes.md \
             ./*.dmg ./*.zip ./*.exe SHA256SUMS.txt

@@ -20,21 +20,27 @@ NAME = "Loca-Port"
 
 
 def smoke_test(executable):
-    """Start the actual binary away from the checkout, without contacting a phone."""
+    """Start the binary outside the checkout without a phone."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     origin = f"http://127.0.0.1:{port}"
     http = build_opener(ProxyHandler({}))
     with tempfile.TemporaryDirectory() as cwd:
-        process = subprocess.Popen([executable, "--no-browser", "--port", str(port)], cwd=cwd)
+        process = subprocess.Popen(
+            [executable, "--no-browser", "--port", str(port)], cwd=cwd
+        )
         try:
             deadline = time.monotonic() + 90
             while True:
                 if process.poll() is not None:
-                    raise RuntimeError(f"Packaged app exited during startup ({process.returncode})")
+                    raise RuntimeError(
+                        f"App exited at startup ({process.returncode})"
+                    )
                 try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=1):
+                    with socket.create_connection(
+                        ("127.0.0.1", port), timeout=1
+                    ):
                         break
                 except OSError:
                     if time.monotonic() > deadline:
@@ -49,8 +55,12 @@ def smoke_test(executable):
             }.items():
                 with http.open(origin + path, timeout=10) as response:
                     if marker not in response.read().decode():
-                        raise RuntimeError(f"Missing packaged resource at {path}")
-            with http.open(Request(origin + "/exit", data=b""), timeout=10) as response:
+                        raise RuntimeError(
+                            f"Missing packaged resource at {path}"
+                        )
+            with http.open(
+                Request(origin + "/exit", data=b""), timeout=10
+            ) as response:
                 response.read()
             if process.wait(timeout=15) != 0:
                 raise RuntimeError("Packaged app failed to shut down cleanly")
@@ -61,13 +71,28 @@ def smoke_test(executable):
 
 
 def make_dmg(app, destination):
-    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    subprocess.run(
+        ["codesign", "--verify", "--deep", "--strict", app], check=True
+    )
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp)
         subprocess.run(["ditto", app, stage / app.name], check=True)
         (stage / "Applications").symlink_to("/Applications")
-        subprocess.run(["hdiutil", "create", "-ov", "-format", "UDZO", "-volname", NAME,
-                        "-srcfolder", stage, destination], check=True)
+        subprocess.run(
+            [
+                "hdiutil",
+                "create",
+                "-ov",
+                "-format",
+                "UDZO",
+                "-volname",
+                NAME,
+                "-srcfolder",
+                stage,
+                destination,
+            ],
+            check=True,
+        )
     subprocess.run(["hdiutil", "verify", destination], check=True)
 
 
@@ -85,7 +110,9 @@ def make_zip(folder, destination):
 
 def package(frozen):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", VERSION):
-        raise SystemExit("CURRENT_VERSION must contain a numeric X.Y.Z version")
+        raise SystemExit(
+            "CURRENT_VERSION must contain a numeric X.Y.Z version"
+        )
     machine = platform.machine().lower()
     if sys.platform == "darwin" and machine in ("arm64", "x86_64"):
         target = "arm" if machine == "arm64" else "x86"
@@ -102,13 +129,37 @@ def package(frozen):
         raise SystemExit(f"Unsupported build host: {sys.platform} {machine}")
     DIST.mkdir(exist_ok=True)
     destination = DIST / f"{NAME}-{target}-v{VERSION}.{suffix}"
-    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--distpath", frozen,
-                    "--workpath", BUILD / "work", ROOT / "tools/locaport.spec"], cwd=ROOT, check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--noconfirm",
+            "--distpath",
+            frozen,
+            "--workpath",
+            BUILD / "work",
+            ROOT / "tools/locaport.spec",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
     smoke_test(executable)
     with tempfile.TemporaryDirectory(dir=DIST) as staging:
         candidate = Path(staging) / destination.name
         if suffix == "dmg":
             make_dmg(app, candidate)
+            arch = "arm64" if machine == "arm64" else "x64"
+            archive = Path(staging) / f"{NAME}-macos-{arch}-v{VERSION}.app.zip"
+            subprocess.run(
+                ["ditto", "-c", "-k", "--keepParent", app, archive],
+                check=True,
+            )
+            with ZipFile(archive) as bundle:
+                entry = bundle.getinfo(f"{NAME}.app/Contents/MacOS/{NAME}")
+                if not (entry.external_attr >> 16 & 0o111) or bundle.testzip():
+                    raise RuntimeError("Invalid Mac application archive")
+            archive.replace(DIST / archive.name)
         elif suffix == "zip":
             make_zip(executable.parent, candidate)
         else:

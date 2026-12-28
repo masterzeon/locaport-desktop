@@ -15,6 +15,8 @@ Choose a [published release](https://github.com/masterzeon/locaport-desktop/rele
 | Windows x64 | `Windows` EXE | Run the executable. |
 | Ubuntu x64 | `ubuntu` ZIP | Extract the entire ZIP. From the extraction directory run `./Loca-Port/Loca-Port`. |
 
+On macOS you can also download the `arm64` or `x64` app ZIP for your processor. Extract it with Finder and move the app to Applications. Choose one download per computer. See [what changed](CHANGELOG.md).
+
 The Mac builds are ad hoc signed without Apple notarization. The Windows EXE is unsigned. You may see a security warning. Verify the download against the release's `SHA256SUMS.txt` and review the [installation FAQ](FAQ.md#why-does-my-computer-warn-me-about-the-download) before opening it.
 
 Loca-Port opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Keep the app running while you use the page.

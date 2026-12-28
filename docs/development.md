@@ -15,9 +15,11 @@ The first run downloads the hook environments and application dependencies. Make
 
 [The shared configuration](../.pre-commit-config.yaml) checks staged files for merge markers, case conflicts, broken symlinks, private keys, large files, invalid JSON or YAML, Python syntax, lint errors, whitespace and line endings. Keep generated packages in the ignored `dist/` directory.
 
-Every commit also checks the JavaScript syntax and runs the browser control tests and Python smoke suite, even when you change only documentation. If a hook edits a file, review the diff, stage your intended changes again and retry the commit.
+Ruff formats Python to 79 columns and fixes safe lint issues. Flake8 checks for remaining E501 violations. Split long comments and string literals by hand if the formatter cannot wrap them safely. If a hook edits a file, review the diff, stage your intended changes again and retry the commit.
 
-GitHub runs `pre-commit run --all-files --show-diff-on-failure` on pushes to main, pull requests targeting main, version tags and manual runs. The [release workflow](../.github/workflows/release.yml) requires a successful check before packaging. Only manual runs and newly pushed version tags build packages.
+Every commit also checks JavaScript syntax and runs the browser controls, Python smoke tests and [release notes tests](../tests/test_release_notes.py), even for documentation changes.
+
+GitHub runs `pre-commit run --all-files --show-diff-on-failure` on pushes to main, pull requests targeting main, version tags and manual runs. The [release workflow](../.github/workflows/release.yml) requires a successful check before packaging. Only manual runs and version tag pushes build packages.
 
 ## Run a test suite directly
 
