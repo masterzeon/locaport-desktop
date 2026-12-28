@@ -75,40 +75,79 @@ function renderSaved() {
     updateTrackControls();
 }
 
+// Only extract supported route data. Imported markup never becomes a DOM tree.
+function parseTrackXml(text, add) {
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML declarations.');
+    const invalid = () => { throw new Error('Check the GPX or KML file.'); };
+    const parser = new saxes.SaxesParser({xmlns: true});
+    const stack = [];
+    const containers = ['Document', 'Folder', 'Placemark', 'Point', 'LineString', 'MultiGeometry'];
+    const children = new Map([
+        ['gpx', ['wpt', 'trk', 'rte']], ['trk', ['trkseg']], ['trkseg', ['trkpt']],
+        ['rte', ['rtept']], ['wpt', ['name', 'desc', 'description']],
+        ['kml', containers], ['Document', containers], ['Folder', containers],
+        ['Placemark', ['name', 'desc', 'description', 'Point', 'LineString', 'MultiGeometry']],
+        ['MultiGeometry', ['Point', 'LineString', 'MultiGeometry']],
+        ['Point', ['coordinates']], ['LineString', ['coordinates']]
+    ]);
+    parser.on('error', invalid);
+    parser.on('doctype', invalid);
+    parser.on('opentag', ({local, uri, attributes}) => {
+        if (stack.length >= 64) invalid();
+        const parent = stack.at(-1);
+        if (!parent && local !== 'gpx' && local !== 'kml') invalid();
+        if (parent?.tag === 'coordinates') invalid();
+        if (parent && (uri !== stack[0].uri || !children.get(parent.tag)?.includes(local))) {
+            stack.push({}); // Ignore extensions and their entire subtree.
+            return;
+        }
+        const node = {tag: local, uri, label: parent?.label};
+        stack.push(node);
+        if (local === 'Placemark' || local === 'wpt') node.label = {};
+        if (local === 'wpt' || local === 'rtept' || local === 'trkpt') {
+            const lat = attributes.lat?.value.trim(), lng = attributes.lon?.value.trim();
+            if (!lat || !lng) throw new Error('Missing coordinates.');
+            add(+lat, +lng, node.label);
+        }
+        if (['name', 'desc', 'description', 'coordinates'].includes(local)) node.text = '';
+    });
+    const readText = value => {
+        const node = stack.at(-1);
+        if (node?.text !== undefined) node.text += value;
+    };
+    parser.on('text', readText);
+    parser.on('cdata', readText);
+    parser.on('closetag', () => {
+        const {tag, label, text} = stack.pop();
+        if (tag === 'name') label.name = text;
+        if (tag === 'desc' || tag === 'description') label.description = text;
+        if (tag !== 'coordinates') return;
+        const point = stack.at(-1).tag === 'Point';
+        if (!text.trim()) throw new Error('Missing coordinates.');
+        for (const [pair] of text.matchAll(/\S+/g)) {
+            const [lng, lat] = pair.split(',', 2);
+            if (!lat || !lng) throw new Error('Missing coordinates.');
+            add(+lat, +lng, point ? label || {} : null);
+        }
+    });
+    parser.write(text).close();
+}
+
 function parseFile(text) {
     const points = [], path = [];
     function add(lat, lng, details) {
         if (!validPoint(lat, lng)) throw new Error('The file contains invalid coordinates.');
         if (details) {
             if (points.length >= SAVE_LIMIT) throw new Error('Import up to 500 saved locations.');
-            points.push({lat, lng, name: String(details.name || 'Saved point').slice(0, 100),
-                description: String(details.description || '').slice(0, 500)});
+            // GPX and KML labels can follow their coordinates.
+            points.push({lat, lng, details});
         } else {
             if (path.length >= POINT_LIMIT) throw new Error('Import up to 25,000 route points.');
             path.push([lat, lng]);
         }
     }
     if (text.trimStart().startsWith('<')) {
-        if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('Unsupported XML declarations.');
-        const doc = new DOMParser().parseFromString(text, 'application/xml');
-        if (doc.querySelector('parsererror')) throw new Error('Check the GPX or KML file.');
-        const details = node => ({
-            name: node.querySelector('name')?.textContent,
-            description: node.querySelector('desc, description')?.textContent
-        });
-        for (const node of doc.querySelectorAll('trkpt, rtept, wpt')) {
-            const lat = node.getAttribute('lat')?.trim(), lng = node.getAttribute('lon')?.trim();
-            if (!lat || !lng) throw new Error('Missing coordinates.');
-            add(+lat, +lng, node.localName === 'wpt' ? details(node) : null);
-        }
-        for (const node of doc.querySelectorAll('Point > coordinates, LineString > coordinates')) {
-            const label = node.closest('Point') ? details(node.closest('Placemark') || node) : null;
-            for (const pair of node.textContent.trim().split(/\s+/)) {
-                const [lng, lat] = pair.split(',');
-                if (!lat || !lng) throw new Error('Missing coordinates.');
-                add(+lat, +lng, label);
-            }
-        }
+        parseTrackXml(text, add);
     } else {
         const json = JSON.parse(text);
         const features = json.type === 'FeatureCollection' ? json.features : [json];
@@ -123,7 +162,11 @@ function parseFile(text) {
         }
     }
     if (!points.length && !path.length) throw new Error('No points or tracks found.');
-    return {points, path};
+    const locations = points.map(({lat, lng, details}) => ({
+        lat, lng, name: String(details.name || 'Saved point').slice(0, 100),
+        description: String(details.description || '').slice(0, 500)
+    }));
+    return {points: locations, path};
 }
 
 async function importFile(event) {

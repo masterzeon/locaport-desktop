@@ -258,6 +258,32 @@ class WorkspaceTests(unittest.TestCase):
         expect(self.find("#connection-state")).to_have_text("Simulating")
         self.assertIn(("simulate", (40.1, -72.2)), self.calls)
 
+    def test_imported_xml_labels_stay_plain_text(self):
+        p = self.page
+        p.click('[data-view="saved"]')
+        p.set_input_files(
+            "#track-file",
+            {
+                "name": "labels.kml",
+                "mimeType": "application/xml",
+                "buffer": (
+                    b"<kml><Placemark><name><![CDATA[<b>A & B</b>]]></name>"
+                    b"<description>&lt;i&gt;note&lt;/i&gt;</description>"
+                    b"<Point><coordinates>-72,41</coordinates></Point>"
+                    b"</Placemark></kml>"
+                ),
+            },
+        )
+        label = "<b>A & B</b>"
+        button = self.find("#saved-list button").first
+        expect(button).to_have_text(label)
+        expect(button).to_have_attribute("title", "<i>note</i>")
+        expect(button.locator("b")).to_have_count(0)
+        self.find(".saved-pin").dispatch_event("mouseover")
+        tooltip = self.find(".leaflet-tooltip")
+        expect(tooltip).to_have_text(label)
+        expect(tooltip.locator("b")).to_have_count(0)
+
     def test_kml_and_fuel_selection(self):
         p = self.page
         p.click('[data-view="saved"]')

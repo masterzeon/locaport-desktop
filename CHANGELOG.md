@@ -2,6 +2,7 @@
 
 ## v1.1.0
 
+- Read GPX and KML files locally without creating a browser document from imported markup. Saved names and notes display as plain text.
 - Updated the map controls, added automatic light and dark themes and made distance and speed units configurable.
 - Added Developer Mode instructions to Help and the USB and Wi-Fi connection prompts, including steps for a missing switch.
 - Secured Apple developer image signing requests and limited device error details. USB discovery waits for an explicit action before requesting pairing. Commands from a replaced browser session are rejected.

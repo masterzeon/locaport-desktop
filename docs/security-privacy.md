@@ -47,6 +47,11 @@ third-party retention or the local computer's other users.
   commands. It does not authenticate local processes. Headerless CLI access
   remains for compatibility. Do not expose this server through a proxy,
   port forward or shared computer.
+- **Route imports.** The GPX and KML reader extracts data from XML events
+  in the browser without building a document from file contents. It rejects
+  DTDs, entity declarations and excessive nesting. Saved names and notes
+  stay plain text, including in map tooltips. The existing 4 MiB file,
+  500 bookmark and 25,000 track point limits still apply.
 - **Online data.** Fuel and exchange downloads now limit decoded response
   size and time, restrict redirects and explicitly avoid automatic
   [Requests netrc authentication](https://requests.readthedocs.io/en/latest/user/authentication/).
@@ -65,7 +70,8 @@ third-party retention or the local computer's other users.
 The audit checked 115 cross-platform build pins, 113 locally resolved
 runtime and development pins, and 24 CI and maintenance pins. These
 overlap, totalling 141 distinct Python package/version pairs. The npm
-lock contains seven packages. Shipped Leaflet and Country Coder scripts,
+lock contains nine runtime packages and one build tool, including the
+XML parser added during PR review. Shipped Leaflet and Country Coder scripts,
 maps, styles and images matched a fresh install with lifecycle scripts
 disabled. npm audit reported no known advisories.
 

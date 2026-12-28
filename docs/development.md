@@ -43,6 +43,15 @@ uv run --isolated --python 3.12 --with playwright==1.66.1 --with-requirements re
 
 ## Dependency checks
 
+The GPX and KML importer uses a local browser bundle of `saxes` and
+`xmlchars`. Rebuild it with `npm ci --ignore-scripts` followed by
+`npm run bundle:xml`. The pinned `esbuild-wasm` tool is only needed during
+this step. Check the result with `git diff -- src/static/vendor/saxes` and
+`node --test tests/controls.test.cjs`. When upgrading, refresh the
+[saxes license](https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE)
+from the matching upstream revision and the xmlchars license from
+`node_modules/xmlchars/LICENSE`. Update `NOTICE.md` alongside the bundle.
+
 Leaflet and Country Coder ship in `src/static/vendor/`. Use `npm ci --ignore-scripts` to reproduce the locked downloads. When updating Leaflet, copy its license and the distribution's JS, source map, CSS and images together. For `@rapideditor/country-coder`, copy the browser bundle `dist/country-coder.iife.js`, its source map and `LICENSE.md`. Include each bundled dependency's license as `<package>-LICENSE.txt`. Keep versions in the lockfile and notice in sync.
 
 The unit tests use the shipped country data offline. The app stores simulation speeds in km/h and distances in metres. Only the display and custom speed input convert units. The browser tests cover switching countries, price conversions, persistent overrides and stable travel times.

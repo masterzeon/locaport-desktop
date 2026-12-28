@@ -1,8 +1,15 @@
 {
   "name": "locaport-desktop-assets",
   "private": true,
+  "scripts": {
+    "bundle:xml": "esbuild node_modules/saxes/saxes.js --bundle --platform=browser --format=iife --global-name=saxes --minify --supported:template-literal=false --outfile=src/static/vendor/saxes/saxes.js"
+  },
   "dependencies": {
     "@rapideditor/country-coder": "6.0.0",
-    "leaflet": "1.9.4"
+    "leaflet": "1.9.4",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "0.28.2"
   }
 }

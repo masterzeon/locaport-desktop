@@ -93,3 +93,9 @@ Keep secrets, device identifiers and personal location data out of this file.
   the v1.1.0 changelog entry. All 133 tests, pre-commit and actionlint
   passed. A temporary Apple Silicon build verified the DMG, app ZIP and
   both bundle version fields. No release tag, commit or push was made.
+- 2026-12-28. PR #1 security review flagged route import in tracks.js.
+  GPX and KML now use a bundled saxes reader. Keep imports in the tab,
+  reject DTDs and excessive nesting, and render labels as plain text.
+  Rebuild the bundle with the steps in docs/development.md. Pre-commit,
+  npm audit, 88 Python, 15 Node and 34 Chromium tests passed, along with
+  three Firefox import checks and a temporary Apple Silicon package test.

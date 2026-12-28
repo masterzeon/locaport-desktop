@@ -138,11 +138,57 @@ test('Wi-Fi selection uses the advertised transport without changing settings', 
 
 function tracks() {
     const ctx = controls(() => Response.json({}));
-    for (const file of ['map.js', 'tracks.js']) {
+    for (const file of ['map.js', 'vendor/saxes/saxes.js', 'tracks.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/static', file), 'utf8'), ctx);
     }
     return ctx;
 }
+
+test('GPX imports waypoints, routes and tracks without a DOM parser', () => {
+    const app = tracks();
+    const result = app.parseFile(`<?xml version="1.0"?>
+        <gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:extra="urn:extra">
+            <wpt lat="-42" lon="90"><name>North &amp; South</name><desc>Park</desc></wpt>
+            <rte><rtept lat="1" lon="0"/></rte>
+            <trk><trkseg><trkpt lat="3" lon="-2"/></trkseg></trk>
+            <extensions><wpt lat="6" lon="7"/></extensions>
+            <extra:wpt lat="4" lon="5"/>
+        </gpx>`);
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+        points: [{lat: -42, lng: 90, name: 'North & South', description: 'Park'}],
+        path: [[1, 0], [3, -2]]
+    });
+});
+
+test('KML keeps late labels and CDATA as text and supports mixed geometry', () => {
+    const app = tracks();
+    const result = app.parseFile(`<k:kml xmlns:k="http://www.opengis.net/kml/2.2">
+        <k:Document><k:Folder><k:Placemark><k:MultiGeometry>
+            <k:Point><k:coordinates>90,-42,0</k:coordinates></k:Point>
+            <k:LineString><k:coordinates>0,1,0 -2,3,0</k:coordinates></k:LineString>
+        </k:MultiGeometry><k:name>&lt;b&gt;North&lt;/b&gt;</k:name>
+        <k:description><![CDATA[<i>Park</i>]]></k:description>
+        </k:Placemark></k:Folder></k:Document></k:kml>`);
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+        points: [{lat: -42, lng: 90, name: '<b>North</b>', description: '<i>Park</i>'}],
+        path: [[1, 0], [3, -2]]
+    });
+});
+
+test('XML imports reject unrelated documents, malformed data and excessive nesting', () => {
+    const app = tracks();
+    const point = '<wpt lat="1" lon="2"/>';
+    for (const xml of [
+        `<html>${point}</html>`, `<gpx>${point}</kml>`,
+        '<kml><Point><coordinates>1<other/>2,3</coordinates></Point></kml>',
+        `<gpx>${point}&unknown;</gpx>`, `<gpx>${point}${'<x>'.repeat(64)}${'</x>'.repeat(64)}</gpx>`
+    ]) assert.throws(() => app.parseFile(xml), /Check the GPX or KML file/);
+    assert.throws(() => app.parseFile('<gpx><wpt lat="" lon="2"/></gpx>'), /Missing coordinates/);
+    assert.throws(() => app.parseFile('<gpx><wpt lat="91" lon="2"/></gpx>'), /invalid coordinates/);
+    assert.throws(() => app.parseFile(`<gpx>${point.repeat(501)}</gpx>`), /500 saved/);
+    const coords = '0,1 '.repeat(25001);
+    assert.throws(() => app.parseFile(`<kml><LineString><coordinates>${coords}</coordinates></LineString></kml>`), /25,000/);
+});
 
 test('GeoJSON points retain labels as data and use longitude first', () => {
     const app = tracks();

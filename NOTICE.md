@@ -48,6 +48,11 @@ by the country-coder contributors. Its ISC license and the bundled
 licenses for which-polygon, rbush, quickselect and lineclip are included
 in src/static/vendor/country-coder/.
 
+On 2026-12-28 the LocaPort contributors changed GPX and KML import to use
+saxes 6.0.0 (ISC) and xmlchars 2.2.0 (MIT) by Louis-Dominique Dubeau and
+contributors. The browser bundle and both license notices are included
+in src/static/vendor/saxes/.
+
 On 2026-12-28 the LocaPort contributors added the world overview,
 international station search and local station CSV import. The app
 filters and reformats on-demand reports from Pumperly
