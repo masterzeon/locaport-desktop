@@ -1,6 +1,6 @@
 # Packaging Loca-Port
 
-The [Package Loca-Port workflow](../.github/workflows/release.yml) first runs the [same pre-commit checks as local commits](development.md) against every tracked file. Pushes to main and pull requests targeting main stop after validation. A manual run produces downloadable test files. Pushing a new version tag creates a **draft** release after all four builds pass. Publishing is a separate step.
+The [Package Loca-Port workflow](../.github/workflows/release.yml) first runs the [same pre-commit checks as local commits](development.md) against every tracked file. Pushes to main and pull requests targeting main stop after validation. A manual run produces downloadable test files by default. Pushing a version tag or explicitly rebuilding an existing tag from main creates a **draft** release after all four builds pass. Publishing is a separate step.
 
 Each build uses Python 3.12 and [PyInstaller](https://pyinstaller.org/) on its target operating system. Each runner repeats the Python smoke suite with the pinned build dependencies before launching the packaged executable.
 
@@ -27,10 +27,18 @@ The Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. For ta
 
 After five total attempts, check the annotations and use **Re-run failed jobs** on the original run when capacity returns. This preserves the release commit. Never move a tag to retry a queue timeout.
 
+## Alternate Apple Silicon runner
+
+GitHub hosts all jobs by default. To use [Rig](https://userig.app/mac-runners), connect the Rig Runners GitHub App to this repository and confirm its free allowance and spending limit. Select **Use the connected Rig runner for Apple Silicon** on a manual run. This requests `rig-macos-latest` for the ARM64 build. The Intel build still needs a GitHub-hosted Intel Mac. The job with permission to create the draft stays on GitHub-hosted Ubuntu.
+
+For future tag builds, set the Actions repository variable `LOCAPORT_RIG_MACOS` to `true` only after a successful test. Delete the variable to restore GitHub-hosted Apple Silicon builds. A rerun of an older workflow keeps its original configuration.
+
+To recover an unpublished release after a workflow change, run **Package Loca-Port** from `main` and enter the existing tag in `release_tag`. Check that there is no existing draft for that version. The workflow validates the tag against main and `CURRENT_VERSION`, builds and archives its exact commit, then checks that the tag still points there before creating a draft.
+
 ## Test before tagging
 
 1. [Install the hooks](development.md), run all checks, commit your changes and push to `main` through your normal review process. Confirm the validation run passes. GitHub needs the manual workflow on the default branch.
-2. Open **Actions → Package Loca-Port → Run workflow** and select the branch. A manual run never creates a release.
+2. Open **Actions → Package Loca-Port → Run workflow** and select the branch. Leave `release_tag` blank for a test without a draft.
 3. Download the **release-files** artifact and extract it. Check the packages on their target systems. The build tests launch the actual executable on a temporary loopback port and check the page, JavaScript, help, credits, license and clean shutdown. They do not test phone hardware.
 4. Try USB and Wi-Fi, simulate two locations, stop simulation, disconnect and exit. See the [device checklist](../README.md#connect-by-usb).
 
