@@ -23,15 +23,17 @@ The Ubuntu build runs on a 22.04 runner. Other Linux distributions may have inco
 
 Add a heading matching the tag, for example `## v1.0.0`, in [CHANGELOG.md](../CHANGELOG.md). The [notes generator](../tools/release_notes.py) uses that version's highlights or falls back to commit summaries. It checks that all seven downloads and the checksum manifest are present and nonempty, then generates the feature overview, package list and versioned setup links. The workflow shows a preview in the job summary and uploads a separate `release-notes` artifact.
 
-The Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. For tag pushes and manual builds from main, [Retry Mac runner timeouts](../.github/workflows/retry-macos.yml) can request up to four retries of the same run. Every unsuccessful job must be a Mac build with no runner, no steps and a GitHub annotation confirming that no host was assigned. Successful builds carry over. A failed test, a manual cancellation or a moved tag stops automatic retries.
+The default GitHub-hosted Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. For tag pushes and manual builds from main, [Retry Mac runner timeouts](../.github/workflows/retry-macos.yml) can request up to four retries of the same run. Every unsuccessful job must be a Mac build with no runner, no steps and a GitHub annotation confirming that no host was assigned. Successful builds carry over. A failed test, a manual cancellation or a moved tag stops automatic retries.
 
 After five total attempts, check the annotations and use **Re-run failed jobs** on the original run when capacity returns. This preserves the release commit. Never move a tag to retry a queue timeout.
 
-## Alternate Apple Silicon runner
+## Building both Mac packages with Rig
 
-GitHub hosts all jobs by default. To use [Rig](https://userig.app/mac-runners), connect the Rig Runners GitHub App to this repository and confirm its free allowance and spending limit. Select **Use the connected Rig runner for Apple Silicon** on a manual run. This requests `rig-build-macos-latest` for the ARM64 build. The Intel build still needs a GitHub-hosted Intel Mac. The job with permission to create the draft stays on GitHub-hosted Ubuntu.
+To use [Rig](https://userig.app/mac-runners), connect the Rig Runners GitHub App to this repository and confirm its free allowance and spending limit. Select **Use Rig for both Macs (Intel via Rosetta)** on a manual run. Both Mac jobs request `rig-build-macos-latest`. The job with permission to create the draft stays on GitHub-hosted Ubuntu.
 
-For future tag builds, set the Actions repository variable `LOCAPORT_RIG_MACOS` to `true` only after a successful test. Delete the variable to restore GitHub-hosted Apple Silicon builds. A rerun of an older workflow keeps its original configuration.
+The ARM64 job runs natively. The Intel job requires Rosetta on the runner. The [Intel setup script](../tools/prepare_intel_macos.sh) verifies the Rust and OpenSSL downloads, prepares x86_64 Python and installs the locked dependencies. The job checks the interpreter architecture and smoke-tests the Intel executable under Rosetta. Test on a physical Intel Mac before claiming native hardware compatibility.
+
+For future tag builds, set the Actions repository variable `LOCAPORT_RIG_MACOS` to `true` after a successful test. Delete the variable to restore GitHub-hosted Macs. A rerun of an older workflow keeps its original configuration.
 
 To recover an unpublished release after a workflow change, run **Package Loca-Port** from `main` and enter the existing tag in `release_tag`. Check that there is no existing draft for that version. The workflow validates the tag against main and `CURRENT_VERSION`, builds and archives its exact commit, then checks that the tag still points there before creating a draft.
 
