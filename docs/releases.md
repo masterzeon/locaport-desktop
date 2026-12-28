@@ -23,7 +23,9 @@ The Ubuntu build runs on a 22.04 runner. Other Linux distributions may have inco
 
 Add a heading matching the tag, for example `## v1.0.0`, in [CHANGELOG.md](../CHANGELOG.md). The [notes generator](../tools/release_notes.py) uses that version's highlights or falls back to commit summaries. It checks that all seven downloads and the checksum manifest are present and nonempty, then generates the feature overview, package list and versioned setup links. The workflow shows a preview in the job summary and uploads a separate `release-notes` artifact.
 
-The Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. If a hosted runner never starts and GitHub reports capacity constraints, use **Re-run failed jobs** on the tagged run. A queue failure happens before the package script starts.
+The Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. For tag pushes and manual builds from main, [Retry Mac runner timeouts](../.github/workflows/retry-macos.yml) can request up to four retries of the same run. Every unsuccessful job must be a Mac build with no runner, no steps and a GitHub annotation confirming that no host was assigned. Successful builds carry over. A failed test, a manual cancellation or a moved tag stops automatic retries.
+
+After five total attempts, check the annotations and use **Re-run failed jobs** on the original run when capacity returns. This preserves the release commit. Never move a tag to retry a queue timeout.
 
 ## Test before tagging
 

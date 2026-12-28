@@ -17,7 +17,7 @@ The first run downloads the hook environments and application dependencies. Make
 
 Ruff formats Python to 79 columns and fixes safe lint issues. Flake8 checks for remaining E501 violations. Split long comments and string literals by hand if the formatter cannot wrap them safely. If a hook edits a file, review the diff, stage your intended changes again and retry the commit.
 
-Every commit also checks JavaScript syntax and runs the browser controls, Python smoke tests and [release notes tests](../tests/test_release_notes.py), even for documentation changes.
+Every commit checks JavaScript syntax and runs the browser controls, Python smoke tests, [release notes tests](../tests/test_release_notes.py) and [Mac retry tests](../tests/test_retry_macos.py), even for documentation changes.
 
 GitHub runs `pre-commit run --all-files --show-diff-on-failure` on pushes to main, pull requests targeting main, version tags and manual runs. The [release workflow](../.github/workflows/release.yml) requires a successful check before packaging. Only manual runs and version tag pushes build packages.
 
