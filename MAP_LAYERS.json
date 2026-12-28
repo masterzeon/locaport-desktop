@@ -27,7 +27,7 @@
       "category": "Dark",
       "url": "/api/tiles/osm/{z}/{x}/{y}",
       "maxZoom": 19,
-      "className": "geoport-dark-tiles",
+      "className": "locaport-dark-tiles",
       "attribution": "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\">OpenStreetMap</a> contributors"
     },
     {

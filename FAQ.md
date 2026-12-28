@@ -1,123 +1,51 @@
-# GeoPort - FAQ
-Current Version: v2.2.0
+# Loca-Port troubleshooting
 
-# What's new
-- Map Enhancements: New Provider, new look
-- Map Enahncements: Import geojson and GPX files for all your previously saved locations
-- Map Enahncements: Save your favorite locations or tracks to geojson files and share with friends!
-- Map Enahncements: Draw your own track on the map
-- Map Enahncements: Select the playback speed (walk, run, ride, drive or custom)
-- Resolved: Errno 54: Connection Refused by Remote Host (error due to too many open connections)
+## Why does my computer warn me about the download?
 
+The macOS packages have local ad hoc signatures. Apple has not notarized them. The Windows executable has no verified publisher signature. Download only from https://github.com/masterzeon/locaport-desktop/releases and check the file against SHA256SUMS.txt for that release.
 
-# Create Tracks on the map
-- Select the `Line` button
-- Choose a start location on the map
-- Click from point to point to create a route / track on the map
-- Select `Download` to save your track
-  
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/create-track.gif" width="65%">
+Run one of these commands in the download directory, substituting your filename. Compare the entire SHA-256 value with the matching line in the release manifest.
 
-# Import / Save markers on the map
-- Select the `Upload` button
-- Choose a file with coordinates / markers / GPX tracks
-- Information is loaded to the map
-- You can select the `Download` button to save your markers to a file
-- 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/import-markers.gif" width="65%">
+- macOS — `shasum -a 256 Loca-Port-arm-v1.0.0.dmg`
+- Windows PowerShell — `Get-FileHash .\Loca-Port-Windows-v1.0.0.exe -Algorithm SHA256`
+- Ubuntu — `sha256sum Loca-Port-ubuntu-v1.0.0.zip`
 
-# Replay a track / auto-walk with speed selection
-- Select the `Upload` button
-- Choose a GPX / geojson file with playback coordinates
-- Select the `Speed` button
-- Choose the playback speed (walk = 6km/h, run = 12km/h, ride = 20km/h, drive = 50km/h, custom = 3 digit input in km/h)
-- 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/gpx-play.gif" width="65%">
+If the values differ, stop and discard the download. A matching checksum helps check file integrity. It does not establish who published the file. If your computer blocks the app, review the warning and your device policy. You can also review and run the source. Do not disable system protections.
 
-# Update / Save markers on the map
-- Double-click the map to place an icon
-- Right-click the icon to pop-up the properties of the marker
-- Enter the details of the location
-- Select `Download` to save your marker information to a file
-- 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/update-markers.gif" width="65%">
+## The page does not open
 
+Start Loca-Port first. Open http://127.0.0.1:54321 on the same computer. If you started it with a different port, use that port instead. Only one copy can listen on a port. Click Exit in the old copy or stop its terminal process, then relaunch.
 
+The web interface uses external scripts, styles and map tiles. A blank map can mean a blocked download. If the controls are available, try entering numeric coordinates directly.
 
+## The phone is missing over USB
 
+Unlock the phone, use a USB data cable, accept Trust This Computer and click Refresh. Make sure the operating system detects the phone. Windows needs Apple device support and Linux needs a working usbmuxd service with device access.
 
-# Untethered Wifi connection
-Live life untethered. No longer be tied to using a USB cable to connect the device and spoof location!
-Thanks to some updates in <a href="https://github.com/doronz88/pymobiledevice3">pymobiledevice3</a> I have integrated wifi capability into **GeoPort**
+On iOS 16 and newer, check Settings → Privacy & Security → Developer Mode. Follow the phone's restart and confirmation prompts.
 
-You will need to connect at least once with a USB cable to create / accept the pairing request. This enables the wifi connection to then be discovered after.
+## Why is the Wi-Fi entry missing?
 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-wifi.png" width="65%">
+Keep the phone awake and connected to the same local network as the computer. Guest networks, client isolation and some VPNs can prevent discovery.
 
+On macOS, open System Settings → Privacy & Security → Local Network. Enable the app running the server. For the installed app, look for Loca-Port. When running from source, check the launching app, such as Visual Studio Code. Restart that app after changing access.
 
-**Please note**: 
-Wifi devices may not appear when the phone is locked. 
-Wifi is also dependant on your network. The devices should be on the same LAN / Subnet as bonjour can have issues across network ranges / networking devices.
-If your device doesn't appear in the list. Unlock your device, hit refresh a few times. Wifi is not a guaranteed connection method etc etc but it's damn cool and works well!
+If needed, disconnect the location session, plug in the phone, trust the computer, select USB and click Set up Wi-Fi. Wait for confirmation, unplug the phone, wait a few seconds and click Refresh. If developer pairing failed, enable Developer Mode and repeat setup. iOS 17.0–17.3 requires developer pairing for the wireless tunnel.
 
+If Bonjour discovery is unavailable but the phone is reachable, append `--wifihost 192.0.2.1` to the source startup command, replacing the example with the phone's address. Select Manual Wi-Fi. For an existing system pairing you can also supply `--udid` followed by the device identifier. A manual address still requires local network access and a trusted pairing.
 
-# Location Notifications
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-notifications-demo.gif">
+## Connecting takes a long time
 
-## How to install Mac version
-MacOS installation has been improved to use the Apple DMG process
-I don't have a developer certificate to sign the app, so you will get some popups the first time after downloading.
-Open the DMG file then you can run GeoPort directly there, or you can drag it into your Applications folder
+“Opening the location service” means Loca-Port is preparing the developer connection. First use may download and install a developer image. Keep the phone unlocked and check your internet connection. The connection attempt has a two-minute timeout. If it fails, read the status under Connect Device and try USB to isolate wireless issues.
 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-dmg.png" width="75%">
+## The app says Connected but Simulate Location is gray
 
+Wait for the location service ready message. Double-click the map or enter a latitude and longitude such as `40.7128, -74.0060`. Latitude must be between -90 and 90 and longitude between -180 and 180. For a place name, click Search first. A valid pair enables Simulate Location when the device is ready.
 
-### Additional Mac installation steps - One time only
+## How do I stop simulation or switch connections?
 
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-verify.png" width="20%">
-<br>
-Open `Settings` 
-Select `Privacy & Security`
-Select `Open`
-<br>
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-open.png" width="60%">
-<br>
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-open2.png" width="60%">
+Click Stop Location and verify the change in Maps. Disconnect closes the session and lets you select a different device or transport. If the connection drops, reconnect and click Stop Location. Exit shuts down the local server. Closing a tab alone leaves it running.
 
-## FAQ / Troubleshooting
+## What should I include in a bug report?
 
-### Windows Specific
-
-If you are running as administrator and receive `Unable to create tunnel within timeout` there is most likely a Windows firewall issue. When GeoPort runs for the first time, you receive a network access prompt when the tunnel adapter is created. In some cases, only a single option is selected. You need to select both **Public** and **Private** networks.
-
-If GeoPort is already installed, you can change this setting by going into:
-- `Control Panel - System and Security`
-- Select `Allow an app through Windows Firewall`
-- Select `Change settings`
-- Scroll down to the entry for `GeoPort`
-- Your options here are:
-
-1. Allow both `Public` and `Private`
-2. Delete the entry for GeoPort. Re-run GeoPort and when prompted to allow connects - select both checkboxes
-
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-win-fw1.png"></img>
-### Figure 1 - Windows Firewall in Control Panel
-
-
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-win-fw2.png"></img>
-### Figure 2 - Windows firewall incoming rules
-
-<img src="https://github.com/GeoPortApp/geoport-desktop/blob/main/images/geoport-win-fw3.png"></img>
-### Figure 3 - Network adapter pop-up on first run
-
-### Supported iOS
-All - iOS 17 and below
-
-### Supported OS
-Windows 64-bit
-MacOS ARM
-MacOS Intel
-Linux - Ubuntu 22.04
-
-# Need more help?
-Please open an issue: https://github.com/GeoPortApp/geoport-desktop/issues
+Include the Loca-Port footer version, desktop OS, iOS version, USB or Wi-Fi, steps to reproduce and the error message. Remove device identifiers, pairing records, private locations and other personal details before posting.

@@ -1,0 +1,124 @@
+"""Build and exercise one native Loca-Port package. See docs/releases.md."""
+
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from urllib.request import ProxyHandler, Request, build_opener
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / "CURRENT_VERSION").read_text().strip()
+BUILD = ROOT / "build"
+DIST = ROOT / "dist"
+NAME = "Loca-Port"
+
+
+def smoke_test(executable):
+    """Start the actual binary away from the checkout, without contacting a phone."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    http = build_opener(ProxyHandler({}))
+    with tempfile.TemporaryDirectory() as cwd:
+        process = subprocess.Popen([executable, "--no-browser", "--port", str(port)], cwd=cwd)
+        try:
+            deadline = time.monotonic() + 90
+            while True:
+                if process.poll() is not None:
+                    raise RuntimeError(f"Packaged app exited during startup ({process.returncode})")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=1):
+                        break
+                except OSError:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("Packaged app did not start")
+                    time.sleep(0.25)
+            for path, marker in {
+                "/": f"{NAME} {VERSION}",
+                "/static/locaport.js": "updateControls",
+                "/faq": NAME,
+                "/credits": "davesc63",
+                "/license": "GNU GENERAL PUBLIC LICENSE",
+            }.items():
+                with http.open(origin + path, timeout=10) as response:
+                    if marker not in response.read().decode():
+                        raise RuntimeError(f"Missing packaged resource at {path}")
+            with http.open(Request(origin + "/exit", data=b""), timeout=10) as response:
+                response.read()
+            if process.wait(timeout=15) != 0:
+                raise RuntimeError("Packaged app failed to shut down cleanly")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
+def make_dmg(app, destination):
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    with tempfile.TemporaryDirectory() as temp:
+        stage = Path(temp)
+        subprocess.run(["ditto", app, stage / app.name], check=True)
+        (stage / "Applications").symlink_to("/Applications")
+        subprocess.run(["hdiutil", "create", "-ov", "-format", "UDZO", "-volname", NAME,
+                        "-srcfolder", stage, destination], check=True)
+    subprocess.run(["hdiutil", "verify", destination], check=True)
+
+
+def make_zip(folder, destination):
+    with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                archive.write(path, path.relative_to(folder.parent))
+        for file in ("LICENSE", "NOTICE.md", "FAQ.md"):
+            archive.write(ROOT / file, f"{NAME}/{file}")
+    with ZipFile(destination) as archive:
+        if bad_file := archive.testzip():
+            raise RuntimeError(f"Corrupt file in Linux package: {bad_file}")
+
+
+def package(frozen):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", VERSION):
+        raise SystemExit("CURRENT_VERSION must contain a numeric X.Y.Z version")
+    machine = platform.machine().lower()
+    if sys.platform == "darwin" and machine in ("arm64", "x86_64"):
+        target = "arm" if machine == "arm64" else "x86"
+        app = frozen / f"{NAME}.app"
+        executable = app / "Contents/MacOS" / NAME
+        suffix = "dmg"
+    elif sys.platform == "linux" and machine == "x86_64":
+        target, suffix = "ubuntu", "zip"
+        executable = frozen / NAME / NAME
+    elif sys.platform == "win32" and machine in ("amd64", "x86_64"):
+        target, suffix = "Windows", "exe"
+        executable = frozen / f"{NAME}.exe"
+    else:
+        raise SystemExit(f"Unsupported build host: {sys.platform} {machine}")
+    DIST.mkdir(exist_ok=True)
+    destination = DIST / f"{NAME}-{target}-v{VERSION}.{suffix}"
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--distpath", frozen,
+                    "--workpath", BUILD / "work", ROOT / "tools/locaport.spec"], cwd=ROOT, check=True)
+    smoke_test(executable)
+    with tempfile.TemporaryDirectory(dir=DIST) as staging:
+        candidate = Path(staging) / destination.name
+        if suffix == "dmg":
+            make_dmg(app, candidate)
+        elif suffix == "zip":
+            make_zip(executable.parent, candidate)
+        else:
+            shutil.copy2(executable, candidate)
+        candidate.replace(destination)
+    print(f"Built {destination}")
+
+
+if __name__ == "__main__":
+    # Build outside synced folders. File providers can attach Finder metadata
+    # to a new .app during assembly, which invalidates macOS code signing.
+    with tempfile.TemporaryDirectory() as output:
+        package(Path(output))

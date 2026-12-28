@@ -1,97 +1,70 @@
-# GeoPort: Complete iOS & Desktop GPS Location Ecosystem 🌍
+# Loca-Port
 
-**Self-contained desktop studio on Windows, macOS & Linux. Complete untethered freedom on iPhone & iPad.**
+Loca-Port is a free, open-source desktop app for testing location changes on an iPhone. Connect over USB or Wi-Fi, choose a point or play a route, and check the result in Maps. The controls open in your browser on the same computer.
 
-[![GeoPort Website](https://img.shields.io/badge/Website-geoport.me-38bdf8?style=for-the-badge)](https://geoport.me)
-[![Download Desktop v5.4](https://img.shields.io/badge/Download_Desktop-v5.4.0-38bdf8?style=for-the-badge)](https://github.com/GeoPortApp/geoport-desktop/releases/latest)
-[![Untethered iOS App](https://img.shields.io/badge/GeoPort_for_iOS-v5.2-2dd4bf?style=for-the-badge)](https://geoport.me/ios.html)
-[![What's New](https://img.shields.io/badge/Visual_Tour-What's_New-f472b6?style=for-the-badge)](https://geoport.me/whats-new.html)
-[![112+ Global Hotspots](https://img.shields.io/badge/Catalog-112+_Hotspots-10b981?style=for-the-badge)](https://geoport.me/hotspots.html)
-[![Discord Community](https://img.shields.io/badge/Discord-Join_Community-818cf8?style=for-the-badge)](https://discord.gg/genRca55Nb)
+This independent fork of GeoPort runs without an account, activation server or subscription. See [credits and changes](NOTICE.md) for the original authors and source.
 
----
+## Get started
 
-## 🖥️ GeoPort Desktop `v5.4.0` (Windows · macOS · Linux)
+Choose a [published release](https://github.com/masterzeon/locaport-desktop/releases) for your computer. If a package is unavailable, [run from source](#run-from-source).
 
-Download the latest installer from **[GitHub Releases](https://github.com/GeoPortApp/geoport-desktop/releases/latest)** (`Windows .exe`, `macOS Apple Silicon .dmg`, `macOS Intel .dmg`, or `Ubuntu Linux .zip`) and start simulating over USB or Wi-Fi in seconds. No jailbreak, no drivers, and no administrator elevation required.
+| Computer | Download | Start Loca-Port |
+| --- | --- | --- |
+| Mac with Apple silicon | `arm` DMG | Open the DMG, drag Loca-Port to Applications, then open it. |
+| Mac with Intel processor | `x86` DMG | Use the Intel DMG and follow the same steps. |
+| Windows x64 | `Windows` EXE | Run the executable. |
+| Ubuntu x64 | `ubuntu` ZIP | Extract the entire ZIP. From the extraction directory run `./Loca-Port/Loca-Port`. |
 
-### ✨ Highlights
+The Mac builds are ad hoc signed without Apple notarization. The Windows EXE is unsigned. You may see a security warning. Verify the download against the release's `SHA256SUMS.txt` and review the [installation FAQ](FAQ.md#why-does-my-computer-warn-me-about-the-download) before opening it.
 
-- **🪟 Self-Contained Native Desktop Window:** Opens directly as a native macOS `GeoPort.app` window (no Terminal window) or dedicated Windows 10/11 desktop app window. Prefer Chrome, Safari, or Edge? Switch your startup preference anytime inside **Settings** or pop out to your browser in 1 click.
-- **🎨 Modern Spatial Studio & 14 Color Themes:** Clean full-bleed map studio with **4 Free Themes** (*Midnight Dark, Daylight Light, Emerald Matrix, Ocean Slate*), **10 PRO Studio Themes** (*Cyberpunk Neon, Amber Tactical, Rose Quartz, Arctic Frost, Solarized Gold, Obsidian OLED, Tokyo Night, Forest Ranger, Sunset Coral, Royal Violet*), 21 map layers, and a **3D Skyline Camera**.
-- **🚦 Real Traffic Lights, Road Speed Limits & 360° Joystick / Gamepad:** Follow real OpenStreetMap posted road speed limits with a live speed sign HUD, display and obey 3-lamp street traffic lights, and steer smoothly (`1` to `500 km/h` / `310 mph`) with the on-screen analog stick or any Xbox, PlayStation, or Bluetooth controller.
-- **🛡️ Safe Pin-Only Selection & Smart Travel Cooldown:** Tap any hotspot, saved place, or map spot to preview your destination first without moving your live GPS until you click **Teleport**, backed by an adjustable distance-based travel cooldown timer.
-- **⚙️ iOS-Style Settings Hub & Built-In Diagnostics:** Switch between `km/h` and `mph`, toggle the Joystick HUD or Australian Fuel Finder, align Mainland China `GCJ-02` coordinates, view live troubleshooting logs with 1-click export, and install verified in-app updates automatically.
+Loca-Port opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Keep the app running while you use the page.
 
-### 🎁 Free Core, 3-Day Free PRO Trial & Unified GeoPort PRO
+## Connect by USB
 
-Every download includes a **generous `$0` Free tier** (USB & Wi-Fi spoofing, 4-Step Untethered iOS App Installer, street routing, GPX preview & export, 112+ Global Hotspots, Australian Fuel Finder, and 4 Free Studio Themes) plus a **built-in 3-Day Free PRO Trial per iPhone** so you can test every PRO feature before upgrading.
+1. Unlock your iPhone and connect it with a USB data cable. Accept **Trust This Computer** if prompted.
+2. On iOS 16 or newer, enable **Settings → Privacy & Security → Developer Mode**. Follow any restart and confirmation prompts.
+3. In Loca-Port, select **Refresh**, choose the **USB** entry and click **Connect Device**.
+4. Wait for **Connected** and the message that the location service is ready. The first connection may need internet access to download a developer image.
 
-**One Unified Pass unlocks both Untethered iOS and Desktop on unlimited computers:**
-- **Licensed per iPhone:** Use your PRO pass across as many Windows, macOS, and Linux computers as you like.
-- **Existing iOS PRO holders included free:** Connect your already-licensed iPhone and GeoPort Desktop `v5.4.0` unlocks PRO automatically at `$0` extra cost.
-- **One-Time Pass by default:** No forced auto-renewal, with an instant PRO Pass Key and scannable QR Card.
+## Simulate a location
 
-| Pass Tier | Price (iOS + Unlimited Computers) | Included iPhones | Extra iPhone (`+75%` Each) | Multi-iPhone Examples |
-|---|---|---|---|---|
-| **24-Hour Day** | **`$1.99`** | 1 iPhone | `+$1.49` / extra iPhone | 2 iPhones `$3.48` · 3 iPhones `$4.97` |
-| **7-Day Weekly** | **`$2.99`** | 1 iPhone | `+$2.24` / extra iPhone | 2 iPhones `$5.23` · 3 iPhones `$7.47` |
-| **30-Day Monthly** | **`$5.99`** | 1 iPhone | `+$4.49` / extra iPhone | 2 iPhones `$10.48` · 3 iPhones `$14.97` |
-| **12-Month Annual** | **`$14.99`** | **2 iPhones included** | `+$11.24` (3rd/4th iPhone) | 3 iPhones `$26.23` |
-| **Fleet 5 (Annual)** | **`$29.99 / yr`** | **5 iPhones** | Best for families & testers | `$6.00 / iPhone / year` |
-| **Fleet 10 (Annual)** | **`$49.99 / yr`** | **10 iPhones** | Best for teams & labs | `$5.00 / iPhone / year` |
+1. Double-click the map, enter coordinates such as `40.7128, -74.0060`, or enter a place name and click **Search**.
+2. Click **Simulate Location**. Open Maps on your iPhone and check your current location. Try a second point to confirm that the phone follows the change.
+3. To try a route, use **Draw Track** or load a GPX track, choose **Select Speed**, then **GPX Playback**.
+4. Click **Stop Location** and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close the local server.
 
-### 📸 GeoPort Desktop `v5.4.0` Screenshots
+Closing the browser tab alone leaves the app running. If the connection drops during simulation, reconnect and click **Stop Location**.
 
-| Modern Spatial Studio (Traffic Lights, Speed Limits & 360° Joystick) | 14 Studio Color Themes |
-|---|---|
-| ![Modern Spatial Studio v5.4](static/screenshots/desktop-v54/01-modern-spatial-studio.png) | ![14 Studio Color Themes](static/screenshots/desktop-v54/02-studio-themes-showcase.png) |
+## Connect over Wi-Fi
 
-| Unified GeoPort PRO Passes, Licensed iPhones & QR Pass Key | Live Alerts, Promos & Session Status HUD |
-|---|---|
-| ![GeoPort PRO Passes Modal](static/screenshots/desktop-v54/03-pro-gppass-qr-modal.png) | ![Live Alerts and Session Timer HUD](static/screenshots/desktop-v54/04-gpops-banner-promo-timer.png) |
+Keep the computer and phone on the same local network. On macOS, allow local network access for Loca-Port or the app launching it. If the phone already appears under **Wi-Fi**, skip setup.
 
-#### iOS-Style Settings Hub, Live Diagnostics & Posted Speed Limit HUD
+1. Disconnect any active location session. Plug the unlocked iPhone into a trusted computer and select **Refresh → USB**.
+2. Before clicking **Connect Device**, click **Set up Wi-Fi** and confirm. This enables wireless connections on the phone and requests developer pairing on iOS 17 and newer.
+3. Unplug the cable, wait a few seconds, click **Refresh** and select **Wi-Fi**. Click **Connect Device** and look for **Wi-Fi** in the ready message.
+4. [Simulate a location](#simulate-a-location) with the cable disconnected.
 
-![Settings Hub, Diagnostics and Speed Limit HUD](static/screenshots/desktop-v54/05-settings-console-speedlimit.png)
+See [troubleshooting](FAQ.md) for missing devices, Local Network permissions, manual pairing addresses and disabled controls.
 
----
+## Run from source
 
-## 📱 GeoPort for iOS `v5.2` (Untethered iPhone & iPad, iOS 16 to iOS 27+)
+Install [uv](https://docs.astral.sh/uv/), then run these commands in a terminal. If you already downloaded and extracted the source ZIP, open its folder in a terminal and run only the last command.
 
-Explore the full visual tour at **[geoport.me/whats-new.html](https://geoport.me/whats-new.html)** or launch instant `geoport://` pins from the **[112+ Global Hotspots Catalog](https://geoport.me/hotspots.html)**.
+```sh
+git clone https://github.com/masterzeon/locaport-desktop.git
+cd locaport-desktop
+uv run --python 3.12 --with-requirements requirements.txt python src/main.py
+```
 
-1. Install **GeoPort for iOS** directly from **GeoPort Desktop `v5.4.0`** over USB or Wi-Fi (recommended, sets up device pairing automatically), or add our official **1-Tap SideStore Source** (`sidestore://source?url=https://geoport.me/source.json`).
-2. Complete the one-time **Developer Mode** pairing step ([4-Step Visual Setup Guide](https://geoport.me/guide.html)).
-3. Enable your `10.7.0.1` **Loopback Tunnel** with **WireGuard** (1-tap Auto-Connect On-Demand profile, `0%` internet traffic captured) or your existing split-tunnel VPN, unplug, and take GeoPort anywhere in your pocket ([Loopback Setup Guide](https://geoport.me/guide.html#loopback)).
+Use `--no-browser` after `src/main.py` to open the page yourself or `--port 54322` to use a different port. Run only one copy against a phone at a time.
 
-| Direct Sign & Install (USB or Wi-Fi) | Go Untethered with Loopback Tunnel |
-|---|---|
-| ![Install GeoPort iOS from Desktop](https://geoport.me/images/guide/desktop-ios-1-signin-install.png) | ![Go Untethered](https://geoport.me/images/guide/desktop-ios-2-untethered-ready.png) |
+## Network use
 
-### ✨ iOS Highlights
+The server listens on this computer's loopback interface. The browser loads scripts, styles and map tiles from external providers. Place searches and routing may send queries or coordinates to those services. Fuel Mode requests prices when used. Device setup may download developer images.
 
-- **🎨 14 Color Themes & Lighter Slate-Navy HUD:** Switch instantly across Dark, Slate, and Daylight themes.
-- **🕹️ Look-Before-You-Leap Joystick & Smart Travel Cooldown:** Preview distance and travel time before teleporting, with adjustable cooldown modes and quick-adjust pills.
-- **🌍 112 Global Hotspots, Shared Routes & 20 Languages:** Browse curated landmarks, share `geoport://` links and `.gpx` tracks, and use 1-tap on-device updates.
-- **⛽ Region-Smart Australian Fuel Finder:** Clean, unstacked live fuel price pills across Australia.
+## Development and license
 
-| Slate-Navy HUD & Preview-First Joystick | 14 Curated Dark, Slate & Daylight Themes |
-|---|---|
-| ![Slate-Navy Spatial Map HUD](https://geoport.me/images/screenshots/framed/v52-slate-hud.png) | ![14 Modern Color Themes](https://geoport.me/images/screenshots/framed/v52-themes.png) |
+- [Install the commit hooks and run the tests](docs/development.md)
+- [Build desktop packages and prepare a release](docs/releases.md)
 
-| 112 Global Hotspots & Saved Places | Adjustable Smart Travel Cooldown |
-|---|---|
-| ![112 Global Hotspots & Saved Places](https://geoport.me/images/screenshots/framed/v52-hotspots-100.png) | ![Adjustable Smart Travel Cooldown](https://geoport.me/images/screenshots/framed/v52-cooldown.png) |
-
-| Streamlined iPhone Settings Hub | 3D Skyline Camera & Street Chase-Cam |
-|---|---|
-| ![Streamlined iPhone Settings Hub](https://geoport.me/images/screenshots/framed/v52-settings-hub.png) | ![3D Skyline Camera](https://geoport.me/images/screenshots/framed/app-3d-map.png) |
-
-| Loopback Tunnel (`WireGuard` & Split-Tunnel) | Australian Fuel Finder & On-Device Updates |
-|---|---|
-| ![Multi-Provider Loopback Tunnel](https://geoport.me/images/screenshots/framed/step-loopback.png) | ![Australian Fuel Finder](https://geoport.me/images/screenshots/framed/v52-fuel.png) |
-
----
-
-Need help or have questions? Check **[geoport.me/guide.html](https://geoport.me/guide.html)** or join our **[Discord Community](https://discord.gg/genRca55Nb)**.
+Modified 2026-12-27 under the [GNU GPLv3](LICENSE). Based on GeoPort by davesc63 and contributors. You may redistribute and modify this software under the license. It comes without warranty.
