@@ -1,11 +1,14 @@
-"""Loca-Port device sessions. GPL-3.0, modified 2026-12-27. See NOTICE.md."""
+"""LocaPort device sessions. GPL-3.0, modified 2026-12-28. See NOTICE.md."""
 
 import asyncio
+import errno
 import logging
+import secrets
 import sys
 import threading
 from contextlib import AsyncExitStack, aclosing, suppress
 
+import requests
 from pymobiledevice3.bonjour import is_multicast_blocked, probe_multicast
 from pymobiledevice3.exceptions import (
     AlreadyMountedError,
@@ -38,7 +41,12 @@ from pymobiledevice3.services.dvt.instruments.location_simulation import (
 from pymobiledevice3.services.mobile_image_mounter import auto_mount
 from pymobiledevice3.usbmux import list_devices
 
-log = logging.getLogger("Loca-Port")
+if __package__:
+    from .apple_signing import verified_signing
+else:
+    from apple_signing import verified_signing
+
+log = logging.getLogger("LocaPort")
 TRANSPORT_ERRORS = (PyMobileDevice3Exception, OSError, EOFError)
 WIFI_HELP = (
     "Unlock the phone, check that both devices are on the same LAN, "
@@ -47,11 +55,15 @@ WIFI_HELP = (
 
 
 class SessionError(RuntimeError):
+    """Only explicitly user-safe messages may cross the browser boundary."""
+
+
+class SessionChanged(SessionError):
     pass
 
 
 class DeviceSession:
-    """Serialize device operations on the tunnel’s event loop."""
+    """Serialize device operations on the tunnel's event loop."""
 
     def __init__(self):
         self.host = None
@@ -65,8 +77,9 @@ class DeviceSession:
         self._stack = AsyncExitStack()
         self._simulator = None
         self._simulating = False
+        self._session = None
 
-    def call(self, operation, *args, timeout=30):
+    def call(self, operation, *args, timeout=30, session=None):
         # Flask uses multiple threads. Per-request asyncio.run would
         # cancel the tunnel's background tasks as soon as Connect returned.
         with self._start_lock:
@@ -79,6 +92,12 @@ class DeviceSession:
 
         async def execute():
             async with self._commands:
+                # A new connection may have replaced this tab's phone while
+                # the command was waiting for the tunnel. Check under lock.
+                if session is not None and session != self._session:
+                    raise SessionChanged(
+                        "The device session changed. Refresh and reconnect."
+                    )
                 async with asyncio.timeout(timeout):
                     return await operation(*args)
 
@@ -96,8 +115,8 @@ class DeviceSession:
             return
         try:
             self.call(self.disconnect, timeout=10)
-        except Exception:
-            log.exception("Could not close the location session cleanly")
+        except Exception as exc:
+            log.warning("Session cleanup failed (%s)", type(exc).__name__)
         finally:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join(timeout=5)
@@ -105,7 +124,7 @@ class DeviceSession:
                 self._loop.close()
                 self._loop = None
 
-    async def _open(self, serial, transport):
+    async def _open(self, serial, transport, *, discovery=False):
         if transport == "Manual" and self.host:
             return await create_using_mobdev2(
                 hostname=self.host, udid=serial or self.identifier
@@ -119,13 +138,14 @@ class DeviceSession:
         phone = await create_using_usbmux(
             serial=serial,
             connection_type=transport,
-            autopair=transport == "USB",
+            autopair=transport == "USB" and not discovery,
             pair_timeout=20,
         )
         if transport == "Network" and not phone.paired:
             await phone.close()
             raise SessionError(
-                "This device needs to trust the computer over USB first."
+                "Unlock the phone and try again. If needed, connect via "
+                "USB and confirm Trust This Computer."
             )
         return phone
 
@@ -175,14 +195,23 @@ class DeviceSession:
         devices = {}
         self._wifi_addresses.clear()
         errors = []
+        saw_device = False
 
-        def add(phone, transport):
-            info = phone.short_info.copy()
-            info.update(Identifier=phone.udid, ConnectionType=transport)
+        def add(phone, transport, serial=None):
+            # Before USB trust is granted, only the mux may know the ID.
+            serial = phone.udid or (serial if transport == "USB" else None)
+            if not serial:
+                return
+            info = {
+                "DeviceName": phone.short_info.get("DeviceName") or "iPhone",
+                "ProductVersion": phone.product_version,
+                "Identifier": serial,
+                "ConnectionType": transport,
+            }
             label = {"USB": "USB", "Manual": "Manual Wi-Fi"}.get(
                 transport, "Wi-Fi"
             )
-            entries = devices.setdefault(phone.udid, {})
+            entries = devices.setdefault(serial, {})
             if (
                 label not in entries
                 or transport == "Network"
@@ -191,10 +220,14 @@ class DeviceSession:
                 entries[label] = [info]
 
         async def probe(serial, transport):
+            nonlocal saw_device
+            saw_device = True
             try:
                 async with asyncio.timeout(22 if transport == "USB" else 5):
-                    async with await self._open(serial, transport) as phone:
-                        add(phone, transport)
+                    async with await self._open(
+                        serial, transport, discovery=True
+                    ) as phone:
+                        add(phone, transport, serial)
             except (SessionError, *TRANSPORT_ERRORS) as exc:
                 errors.append(type(exc).__name__)
 
@@ -216,6 +249,8 @@ class DeviceSession:
                     stack.push_async_callback(service.close)
                 for service in services:
                     serial = service.remote_identifier
+                    if not serial:
+                        continue
                     peer = (service.handshake_info or {}).get(
                         "peerDeviceInfo", {}
                     )
@@ -256,26 +291,39 @@ class DeviceSession:
         known = self.identifier or self._last_setup
         if known and not self.host and "Wi-Fi" not in devices.get(known, {}):
             await probe(known, "Bonjour")
-        if not devices:
+        if not devices and not saw_device:
+            # A sleeping phone, a VPN or an unreachable interface can all
+            # produce an empty scan. Only report explicit access denials.
             with suppress(OSError):
-                if is_multicast_blocked(*await probe_multicast()):
+                sent, failures = await probe_multicast()
+                if is_multicast_blocked(sent, failures) and all(
+                    isinstance(error, PermissionError)
+                    or getattr(error, "errno", None)
+                    in (errno.EACCES, errno.EPERM)
+                    for error in failures
+                ):
                     hint = (
-                        "Allow the app running Loca-Port in System "
-                        "Settings → Privacy & Security → "
-                        "Local Network, then restart that app."
+                        "Check Local Network access for the app running "
+                        "LocaPort in System Settings → Privacy & Security."
                         if sys.platform == "darwin"
                         else "Check multicast and LAN access, then refresh."
                     )
-                    raise SessionError("Wi-Fi discovery is blocked. " + hint)
+                    raise SessionError("Wi-Fi access was denied. " + hint)
         if errors:
             log.info("Device discovery encountered %s", ", ".join(errors))
-            if not devices:
-                raise SessionError("No reachable paired device. " + WIFI_HELP)
         return devices
 
     async def enable_developer_mode(self, serial):
         async with await self._open(serial, "USB") as phone:
+            self._check_identity(phone, serial)
             await AmfiService(phone).enable_developer_mode()
+
+    @staticmethod
+    def _check_identity(phone, serial):
+        if not phone.udid or phone.udid.casefold() != serial.casefold():
+            raise SessionError(
+                "Device changed. Refresh and select your phone again."
+            )
 
     async def _wireless_tunnel(self, stack, serial, transport, phone=None):
         if not serial:
@@ -301,7 +349,7 @@ class DeviceSession:
                     type(exc).__name__,
                 )
 
-        # iOS 17.0–17.3 has no CoreDeviceProxy. RemotePairing also works
+        # iOS 17.0-17.3 has no CoreDeviceProxy. RemotePairing also works
         # independently of Wi-Fi sync when only the developer service appears.
         options = {}
         if transport == "Manual" and self.host:
@@ -331,6 +379,7 @@ class DeviceSession:
                 phone = await stack.enter_async_context(
                     await self._open(serial, transport)
                 )
+            self._check_identity(phone, serial)
             version = phone.product_version
             major = int(version.split(".")[0])
             if major >= 16 and not await phone.get_developer_mode_status():
@@ -344,18 +393,21 @@ class DeviceSession:
                 provider = await self._wireless_tunnel(
                     stack, phone.udid, transport, phone
                 )
-                if provider.udid != phone.udid:
-                    raise SessionError(
-                        "Device changed. Refresh and select your phone again."
-                    )
+            self._check_identity(provider, serial)
 
             # Use the actual OS version. Newer DDI images are installed
             # through cryptexd. An already-mounted image is a valid session.
-            with suppress(AlreadyMountedError):
-                if major >= 27:
-                    await CryptexdService(provider).auto_install_ddi()
-                else:
-                    await auto_mount(provider)
+            try:
+                with verified_signing(), suppress(AlreadyMountedError):
+                    if major >= 27:
+                        await CryptexdService(provider).auto_install_ddi()
+                    else:
+                        await auto_mount(provider)
+            except requests.RequestException:
+                raise SessionError(
+                    "Developer image setup failed. Check your internet "
+                    "connection and certificate settings, then retry."
+                ) from None
 
             dvt = await stack.enter_async_context(DvtProvider(provider))
             simulator = await stack.enter_async_context(
@@ -363,7 +415,9 @@ class DeviceSession:
             )
             self._stack = stack.pop_all()
             self._simulator = simulator
+            self._session = secrets.token_urlsafe(24)
             return {
+                "session": self._session,
                 "connected": True,
                 "ios_version": version,
                 "transport": transport,
@@ -396,6 +450,7 @@ class DeviceSession:
             if self._simulating:
                 await self.clear()
         finally:
+            self._session = None
             self._simulator = None
             self._simulating = False
             await self._stack.aclose()

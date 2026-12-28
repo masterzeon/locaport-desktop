@@ -1,0 +1,8 @@
+{
+  "name": "locaport-desktop-assets",
+  "private": true,
+  "dependencies": {
+    "@rapideditor/country-coder": "6.0.0",
+    "leaflet": "1.9.4"
+  }
+}

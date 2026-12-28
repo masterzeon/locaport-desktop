@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def highlights(tag, changelog):
     sections = re.split(r"^## (\S+)\s*$", changelog, flags=re.MULTILINE)
-    for heading, body in zip(sections[1::2], sections[2::2]):
+    for heading, body in zip(sections[1::2], sections[2::2], strict=True):
         if heading == tag and body.strip():
             return body.strip()
     # Allow a new version with no curated entry to use its commit summaries.
@@ -43,17 +43,17 @@ def render(tag, changes, directory):
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Expected vX.Y.Z")
     downloads = {
-        "Windows x64": [f"Loca-Port-Windows-{tag}.exe"],
+        "Windows x64": [f"LocaPort-Windows-{tag}.exe"],
         "macOS Apple Silicon": [
-            f"Loca-Port-arm-{tag}.dmg",
-            f"Loca-Port-macos-arm64-{tag}.app.zip",
+            f"LocaPort-arm-{tag}.dmg",
+            f"LocaPort-macos-arm64-{tag}.app.zip",
         ],
         "macOS Intel": [
-            f"Loca-Port-x86-{tag}.dmg",
-            f"Loca-Port-macos-x64-{tag}.app.zip",
+            f"LocaPort-x86-{tag}.dmg",
+            f"LocaPort-macos-x64-{tag}.app.zip",
         ],
-        "Ubuntu x64": [f"Loca-Port-ubuntu-{tag}.zip"],
-        "GPLv3 source and build instructions": [f"Loca-Port-source-{tag}.zip"],
+        "Ubuntu x64": [f"LocaPort-ubuntu-{tag}.zip"],
+        "GPLv3 source and build instructions": [f"LocaPort-source-{tag}.zip"],
         "SHA-256 checksums": ["SHA256SUMS.txt"],
     }
     required = {name for group in downloads.values() for name in group}
@@ -88,6 +88,11 @@ def render(tag, changes, directory):
             "- Enter coordinates, search by name or double-click the map.",
             "- Draw a route or load a GPX track and choose a playback speed.",
             "- Connect by USB or paired Wi-Fi. No account or paid features.",
+            "- On iOS 16 or later, enable [Developer Mode]"
+            "(https://developer.apple.com/documentation/xcode/"
+            "enabling-developer-mode-on-a-device/). "
+            f"[Missing the switch?]({source}/FAQ.md"
+            "#enable-developer-mode-on-iphone)",
             "",
             "---",
             "",

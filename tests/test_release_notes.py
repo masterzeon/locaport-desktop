@@ -15,13 +15,13 @@ class ReleaseNotesTests(unittest.TestCase):
         self.dist = Path(temp.name)
         self.tag = "v3.2.1"
         self.names = [
-            "Loca-Port-arm-v3.2.1.dmg",
-            "Loca-Port-x86-v3.2.1.dmg",
-            "Loca-Port-macos-arm64-v3.2.1.app.zip",
-            "Loca-Port-macos-x64-v3.2.1.app.zip",
-            "Loca-Port-Windows-v3.2.1.exe",
-            "Loca-Port-ubuntu-v3.2.1.zip",
-            "Loca-Port-source-v3.2.1.zip",
+            "LocaPort-arm-v3.2.1.dmg",
+            "LocaPort-x86-v3.2.1.dmg",
+            "LocaPort-macos-arm64-v3.2.1.app.zip",
+            "LocaPort-macos-x64-v3.2.1.app.zip",
+            "LocaPort-Windows-v3.2.1.exe",
+            "LocaPort-ubuntu-v3.2.1.zip",
+            "LocaPort-source-v3.2.1.zip",
             "SHA256SUMS.txt",
         ]
         for name in self.names:
@@ -33,6 +33,8 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertTrue(notes.startswith("# LocaPort Desktop v3.2.1"))
         self.assertIn("New feature", notes)
         self.assertNotIn("Old feature", notes)
+        self.assertIn("developer.apple.com/documentation/xcode/", notes)
+        self.assertIn("FAQ.md#enable-developer-mode-on-iphone", notes)
         for name in self.names:
             self.assertEqual(notes.count(name), 1)
 

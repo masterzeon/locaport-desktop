@@ -1,4 +1,4 @@
-# Developing Loca-Port
+# Developing LocaPort
 
 Use [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 20 or newer and Git. GitHub runs the checks with Python 3.12 and Node.js 24. Run the following from the repository root once per clone.
 
@@ -30,4 +30,47 @@ node --test tests/controls.test.cjs
 
 [The smoke tests](../tests/test_smoke.py) simulate device discovery, pairing, developer tunnels, location changes and failures. [The control tests](../tests/controls.test.cjs) exercise button states and requests without a browser. Neither suite needs a phone. Verify real USB and Wi-Fi behavior separately using the [README](../README.md#connect-by-usb).
 
-For release builds and the final package checks, see [Packaging Loca-Port](releases.md).
+For release builds and the final package checks, see [Packaging LocaPort](releases.md).
+
+## Browser checks
+
+The release workflow runs the [Chromium smoke tests](../tests/browser_smoke.py) after the hooks. They serve the app on a temporary loopback port, simulate device operations, and use test responses for map tiles and search. To run them locally, first install the matching Playwright browser and then run the suite.
+
+```sh
+uv run --isolated --python 3.12 --with playwright==1.66.1 playwright install --only-shell chromium
+uv run --isolated --python 3.12 --with playwright==1.66.1 --with-requirements requirements.txt python -m unittest discover -s tests -p browser_smoke.py -v
+```
+
+## Dependency checks
+
+Leaflet and Country Coder ship in `src/static/vendor/`. Use `npm ci --ignore-scripts` to reproduce the locked downloads. When updating Leaflet, copy its license and the distribution's JS, source map, CSS and images together. For `@rapideditor/country-coder`, copy the browser bundle `dist/country-coder.iife.js`, its source map and `LICENSE.md`. Include each bundled dependency's license as `<package>-LICENSE.txt`. Keep versions in the lockfile and notice in sync.
+
+The unit tests use the shipped country data offline. The app stores simulation speeds in km/h and distances in metres. Only the display and custom speed input convert units. The browser tests cover switching countries, price conversions, persistent overrides and stable travel times.
+
+Run the browser audit and check every pinned Python build dependency, including pins for other operating systems, from the repository root.
+
+```sh
+npm audit --package-lock-only
+sed 's/ ;.*//' requirements-build.lock > build-pins.tmp
+uv run --isolated --python 3.12 --with pip-audit pip-audit --no-deps --disable-pip -r build-pins.tmp
+```
+
+The [security and privacy review](security-privacy.md) records advisory status, package checks and remaining risks. The build excludes both Pillow ImageMath modules and checks the module list before packaging. Audit the source environment separately.
+
+When upgrading pymobiledevice3, review the two developer image clients in `src/apple_signing.py`. The pinned version has no signing transport option. Remove the scoped adapter once the library enforces verified HTTPS itself. Test both image paths before shipping. Check Apple's published root fingerprint independently before updating `src/apple-root.pem` and the test fixture.
+
+## Offline fuel data
+
+The application bundles compressed geography and station coordinates. The
+[attribution notice](../NOTICE.md) lists the source archives and licenses.
+Keep the archive versions and credits in sync when regenerating them.
+
+1. Download the Natural Earth map subunits and GeoNames cities15000 archives. Run
+   `uv run --python 3.12 --with shapely --with pyshp --with pycountry python tools/fuel_geography.py countries.zip cities15000.zip`.
+2. Extract the five All The Places GeoJSON files listed in
+   [retail_pumps.py](../tools/retail_pumps.py) into one directory, preserving
+   the original filenames. Run
+   `uv run --python 3.12 --with shapely --with pyshp --with pycountry python tools/retail_pumps.py DIRECTORY`.
+3. Verify representative station names, grades, prices, currency and coordinates.
+   Check the radius and counts after duplicate removal. A place centroid,
+   estimate or average must never become a station price.

@@ -2,7 +2,7 @@ name: Retry Mac runner timeouts
 
 on:
   workflow_run:
-    workflows: [Package Loca-Port]
+    workflows: [Package LocaPort]
     types: [completed]
 
 permissions: {}

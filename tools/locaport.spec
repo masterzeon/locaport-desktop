@@ -11,7 +11,7 @@ root = Path(SPECPATH).parent
 version = (root / "CURRENT_VERSION").read_text().strip()
 mac = sys.platform == "darwin"
 windows = sys.platform == "win32"
-name = "Loca-Port"
+name = "LocaPort"
 data = [
     (str(root / file), ".")
     for file in ("CURRENT_VERSION", "LICENSE", "NOTICE.md", "FAQ.md")
@@ -19,6 +19,7 @@ data = [
 data += [
     (str(root / "src" / folder), folder) for folder in ("templates", "static")
 ]
+data.append((str(root / "src/apple-root.pem"), "."))
 for package in ("pymobiledevice3", "pycountry"):
     data += collect_data_files(package)
 for package in ("pymobiledevice3", "pycountry", "Flask", "requests"):
@@ -33,7 +34,18 @@ if windows:
     )
     data.append((str(wintun / "LICENSE.txt"), "pytun_pmd3/wintun"))
 
-a = Analysis([str(root / "src/main.py")], datas=data, binaries=binaries)
+a = Analysis(
+    [str(root / "src/main.py")],
+    datas=data,
+    binaries=binaries,
+    # No ImageMath features are needed by the location service.
+    excludes=["PIL.ImageMath", "PIL._imagingmath"],
+)
+if any(
+    "imagingmath" in name.lower() or name == "PIL.ImageMath"
+    for name, _, _ in a.pure + a.binaries
+):
+    raise RuntimeError("Unexpected Pillow ImageMath module in package")
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
@@ -51,13 +63,13 @@ if mac:
     app = BUNDLE(
         bundle,
         name=name + ".app",
-        bundle_identifier="com.github.masterzeon.loca-port",
+        bundle_identifier="com.github.masterzeon.locaport",
         version=version,
         info_plist={
             "CFBundleVersion": version,
             "CFBundleShortVersionString": version,
             "NSLocalNetworkUsageDescription": (
-                "Loca-Port uses the local network to find and connect "
+                "LocaPort uses the local network to find and connect "
                 "to your paired iPhone."
             ),
             "NSBonjourServices": [

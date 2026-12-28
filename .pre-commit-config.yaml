@@ -15,8 +15,11 @@ repos:
       - id: check-toml
       - id: check-ast
       - id: end-of-file-fixer
+        exclude: ^src/static/vendor/
       - id: trailing-whitespace
+        exclude: ^src/static/vendor/
       - id: mixed-line-ending
+        exclude: ^src/static/vendor/
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # v0.17.8
     hooks:
@@ -36,11 +39,12 @@ repos:
   - repo: local
     hooks:
       - id: javascript-syntax
-        name: Check Loca-Port JavaScript syntax
+        name: Check LocaPort JavaScript syntax
         language: unsupported
-        entry: node --check src/static/locaport.js
-        pass_filenames: false
-        always_run: true
+        entry: >-
+          node -e "for (const file of process.argv.slice(1))
+          new (require('node:vm').Script)(require('node:fs').readFileSync(file, 'utf8'), {filename:file})"
+        files: ^(src/static/[^/]+\.js|tests/.*\.cjs)$
       - id: controls
         name: Test browser controls
         language: unsupported

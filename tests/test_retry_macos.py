@@ -4,16 +4,18 @@ import unittest
 from unittest.mock import patch
 
 from tools import retry_macos as policy
+from tools.package import VERSION
 
 
 class RetryTests(unittest.TestCase):
     def setUp(self):
         self.repo = "owner/repo"
+        tag = f"v{VERSION}"
         self.run = {
             "id": 42,
             "path": ".github/workflows/release.yml",
             "event": "push",
-            "head_branch": "v1.0.0",
+            "head_branch": tag,
             "head_repository": {"full_name": self.repo},
             "head_sha": "tagged",
             "run_attempt": 1,
@@ -37,7 +39,7 @@ class RetryTests(unittest.TestCase):
                 ],
             },
             "check-runs/17/annotations": [{"message": policy.NO_RUNNER}],
-            "commits/v1.0.0": {"sha": "tagged"},
+            f"commits/{tag}": {"sha": "tagged"},
             "actions/runs/42": self.run.copy(),
         }
         self.enterContext(
