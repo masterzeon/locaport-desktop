@@ -8,9 +8,9 @@ The macOS packages have local ad hoc signatures. Apple has not notarized them. T
 
 Run one of these commands in the download directory, substituting your filename. Compare the entire SHA-256 value with the matching line in the release manifest.
 
-- macOS — `shasum -a 256 LocaPort-arm-v1.1.0.dmg`
-- Windows PowerShell — `Get-FileHash .\LocaPort-Windows-v1.1.0.exe -Algorithm SHA256`
-- Ubuntu — `sha256sum LocaPort-ubuntu-v1.1.0.zip`
+- macOS — `shasum -a 256 LocaPort-arm-v1.1.1.dmg`
+- Windows PowerShell — `Get-FileHash .\LocaPort-Windows-v1.1.1.exe -Algorithm SHA256`
+- Ubuntu — `sha256sum LocaPort-ubuntu-v1.1.1.zip`
 
 If the values differ, stop and discard the download. A matching checksum helps check file integrity. It does not establish who published the file. If your computer blocks the app, review the warning and your device policy. You can also review and run the source. Do not disable system protections.
 

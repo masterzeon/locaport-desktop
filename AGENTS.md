@@ -10,9 +10,15 @@ Keep secrets, device identifiers and personal location data out of this file.
 - LocaPort is a GPLv3 desktop fork based on commit
   `16f33211afa070c7c07729519cd0b8d8488b384c`. Preserve the original credits,
   license and modification notices. Do not inspect later upstream code.
-- Version 1.1.0 was released from PR #1's merge commit db83d6f. Desktop
-  controls are being proposed from `dev` to `main` for review. Keep tags
-  and published downloads unchanged unless the user requests otherwise.
+- PR #2 merged the desktop controls into `main`. The next release is
+  1.1.1. Keep tags and published downloads unchanged unless requested.
+- Before pushing release changes to `dev` or opening a release PR to
+  `main`, compare `CURRENT_VERSION` with the latest published tag. Set
+  the intended new version once per release in `X.Y.Z` form. Include the
+  matching `## vX.Y.Z` changelog entry and update the version examples
+  in `FAQ.md`, `docs/releases.md` and `docs/signing.md` in the same PR.
+  Verify the release notes select that entry and the package filenames
+  use the new version. Preserve previous changelog sections and tags.
 - Run local tests only on Apple Silicon macOS. Leave Windows, Linux and
   Intel Mac testing to the GitHub Actions build when changes reach main.
   Do not start containers or emulated targets for those tests locally.

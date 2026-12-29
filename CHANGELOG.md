@@ -1,9 +1,10 @@
 # LocaPort changes
 
-## Unreleased
+## v1.1.1
 
 - Reopen the browser or quit the server from a desktop status window. On supported desktops, click the LocaPort pin in the menu bar or system tray to show the window.
 - Use the same pin as the application icon on macOS, Windows and Linux. The Linux package includes an optional Applications menu launcher.
+- Verify that packaged builds use the exact commit that passed validation. Release rebuilds check the tag against main and avoid the shared pip cache.
 
 ## v1.1.0
 
