@@ -10,8 +10,8 @@ Keep secrets, device identifiers and personal location data out of this file.
 - LocaPort is a GPLv3 desktop fork based on commit
   `16f33211afa070c7c07729519cd0b8d8488b384c`. Preserve the original credits,
   license and modification notices. Do not inspect later upstream code.
-- PR #2 merged the desktop controls into `main`. The next release is
-  1.1.1. Keep tags and published downloads unchanged unless requested.
+- The latest published release is v1.1.1 at `25a297b` on `main`.
+  Keep tags and published downloads unchanged unless requested.
 - Before pushing release changes to `dev` or opening a release PR to
   `main`, compare `CURRENT_VERSION` with the latest published tag. Set
   the intended new version once per release in `X.Y.Z` form. Include the
@@ -22,12 +22,15 @@ Keep secrets, device identifiers and personal location data out of this file.
 - Run local tests only on Apple Silicon macOS. Leave Windows, Linux and
   Intel Mac testing to the GitHub Actions build when changes reach main.
   Do not start containers or emulated targets for those tests locally.
-- Flask listens on loopback, normally port 54321. Run locally with
+- Local dev now uses Qt WebEngine and an in-process Flask adapter at
+  `locaport://app/`. No runtime web server or loopback port. Run locally with
   `uv run --python 3.12 --with-requirements requirements.txt python src/main.py`.
   Keep tests independent of real phones. Avoid interrupting a device session.
 - The UI uses Leaflet, bundled JS and CSS in src/static and src/templates/map.html.
   Automatic road units and the system theme have separate overrides. Show the
-  active map layer at world scale until a point is chosen.
+  world unless the user opts into a one-shot computer position. Start with
+  OpenStreetMap. Appearance affects the controls only. Do not recolor
+  map tiles or switch providers when the system or app theme changes.
 - Search station reports within a configurable 60 mile default radius. Combine
   applicable sources without a station limit, compare the same grade cheapest
   first, and keep area averages separate. Fuel price defaults follow the search
@@ -75,7 +78,7 @@ Keep secrets, device identifiers and personal location data out of this file.
   HTTPS through src/apple_signing.py with a scoped root certificate. Recheck
   this integration and real phone setup on dependency updates. Discovery
   defers USB pairing. Device commands from stale browser sessions are
-  rejected. Headerless local clients still assume a trusted computer.
+  rejected. Releases through v1.1.1 trusted headerless local clients.
 - Fuel search now has bounded downloads, spatial duplicate matching and
   a saved setting to turn off automatic map searches. Defaults preserve
   map prefill and automatic search. No fixed Pillow or OpenSSL releases
@@ -119,3 +122,81 @@ Keep secrets, device identifiers and personal location data out of this file.
   two native desktop tests, plus actionlint. The signed ad hoc ARM64
   preview passed DMG, ZIP icon, packaged web Exit and macOS Quit checks.
   Devices were simulated. Other targets await GitHub Actions on main.
+- 2026-12-28. Published v1.1.1 after PRs #2–4. PR #4 fixed an Ubuntu
+  crash by collecting Tk objects on the main thread between smoke tests.
+  The Qt migration replaces that Tk test on `dev`. Actions run
+  52439963431 passed on Ubuntu, Windows, Apple Silicon and Intel via
+  Rosetta. Verified all seven download checksums, the tagged source,
+  the ARM64 app and DMG, and the public checksum manifest. No physical
+  iPhone or Intel Mac was tested for this release.
+- 2026-12-28. Local `dev` uses matching `macos-arm64` and `macos-x64`
+  prefixes for DMGs and app ZIPs.
+  Pre-commit, 34 browser tests and a temporary Apple Silicon package build
+  passed. Verify the Intel output in Actions on the next main build.
+- 2026-12-28. Renamed the published Mac DMGs for v1.0.0, v1.1.0 and
+  v1.1.1 in place. All v1.0.0 downloads now use the LocaPort spelling.
+  Updated release notes and checksum manifests. Verified all 24 public
+  URLs and unchanged tags, package IDs, sizes and hashes. Preserve those
+  names when documenting older versions, even if their build scripts differ.
+- 2026-12-28. Local `dev` now bundles PySide6-WebEngine 6.12.1.140 with
+  the existing UI. Qt passes requests directly to WSGI. Keep response
+  header values in lists and abort pending requests during teardown.
+  Settings have a separate persistent profile. Closing the window quits
+  LocaPort. Only the browser test harness needs an HTTP server.
+  That preview used World streets with OSM fallback. Stadia desktop tiles
+  need an optional LOCAPORT_STADIA_KEY. The Qt build requires macOS 14+.
+  Live maps, a public ZIP search and 106 fuel results worked on retry.
+  A provider connection failed, so station coverage remains partial.
+  The Apple Silicon app preserved preferences across three restarts.
+  The local version stays at 1.1.1. Do not publish these preview files.
+  Windows, Ubuntu and Intel Mac remain for Actions on main.
+- Apple Silicon checks passed 96 Python, 16 Node, 35 Chromium and 3 native
+  tests with simulated devices, plus actionlint. The final DMG checksum
+  and the extracted app signature passed. The packaged offline self-test
+  showed no TCP listeners in LocaPort or its Qt helper. Local DMG, ZIP,
+  checksums and screenshots are in the ignored dist/embedded-preview/.
+- 2026-12-29. Local dev defaults to OpenStreetMap with one fallback to
+  World streets. Other layers can fall back to OSM once. Removed Auto
+  from the map styles and kept Auto for the UI theme. The previous Mac
+  preview triggered a Chrome data denial on both observed launches.
+  An explicit unavailable Widevine path stops Qt looking in other
+  browsers' profiles. Two offline launches of the rebuilt Apple Silicon
+  app had zero other-app data requests in the macOS privacy logs. Keep
+  access disabled. Recheck on Qt updates. See the in-app Mac privacy FAQ.
+  Passed 97 Python, 16 Node, 37 Chromium and 3 native tests. Live OSM
+  loaded at both world and street zoom. Public ZIP search returned 106
+  stations despite a provider error. New preview in dist/openstreetmap-preview/.
+- 2026-12-29. Local dev is v1.1.2. The target above zoom and opt-in startup
+  use Qt Positioning via src/host_position.py and an internal desktop POST.
+  First launch asks for a choice. Keep the world option, one-shot requests,
+  no IP fallback and the user's fuel auto-search preference for every pin. The
+  target selects a pin only. Map layers holds the previous fit action.
+  The renderer limits outbound requests to known maps, geocoding and walking
+  routes. The desktop verifies missing as well as stale session tokens under
+  the device lock. See docs/security-privacy.md for exposure and advisories.
+- Apple Silicon verification passed 106 Python, 16 Node, 40 Chromium and
+  3 native Qt tests. All location fixes and phone sessions were simulated.
+  Real permission prompts and positioning remain for manual verification.
+  Public tiles loaded. A sample ZIP returned 106 reports with a feed error.
+  The ARM64 DMG, app ZIP, SHA256SUMS.txt and synthetic screenshots are in
+  dist/location-preview/. The package passed ad hoc signature and offline
+  startup checks, including discovery of the Core Location plugin. No TCP
+  listener was observed. Keep other OS and CPU tests in Actions on main.
+  No changes to public releases, branches or tags.
+- 2026-12-29. Updated README privacy history against the fork point and
+  v1.0.0, v1.1.0 and v1.1.1 tags. The smaller v1.1.2 Apple Silicon build is
+  in dist/compact-preview/. Keep the custom hooks in tools/pyinstaller-hooks/
+  with the spec. They skip unused QML components and pycountry gettext
+  catalogs. Keep all ISO databases and Qt translations. See docs/releases.md.
+  With the same app contents, the DMG install used 213 MB on APFS and the
+  ZIP install used 490 MB, down from 650 MB. Verified signatures, identical
+  contents and links, checksums, offline startup, all 165 tests and hooks.
+  The previous preview and installed apps were left alone.
+- 2026-12-29. Opening Fuel prices now searches a shared computer location
+  automatically unless the user disabled automatic fuel searches. A pending
+  location can fill the open menu. Editing the query or closing the menu
+  prevents a late search. Sharing alone never starts a fuel search.
+  Apple Silicon passed 106 Python, 16 Node, 43 Chromium and 3 native tests.
+  The native window issued one live search when opened near a synthetic US
+  test point. It returned 106 stations despite one provider connection error.
+  Both verified packages and the sample screenshot are in dist/fuel-preview/.

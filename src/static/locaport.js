@@ -70,6 +70,12 @@ function updateControls() {
     if (typeof updateTrackControls === 'function') updateTrackControls();
 }
 
+function requestSucceeded(response) {
+    // A custom URL scheme carries the handler's status in a response header.
+    const status = Number(response.headers.get('X-LocaPort-Status'));
+    return response.ok && (!status || (status >= 200 && status < 300));
+}
+
 async function requestDevice(path, body) {
     const headers = {'Content-Type': 'application/json'};
     if (deviceSession && ['/set_location', '/stop_location', '/stop_tunnel', '/exit'].includes(path)) {
@@ -90,7 +96,7 @@ async function requestDevice(path, body) {
         deviceSession = nextPoint = null;
         if (typeof pauseRoute === 'function') pauseRoute(true);
     }
-    if (!response.ok || data?.error || data?.Error) {
+    if (!requestSucceeded(response) || data?.error || data?.Error) {
         throw new Error(data?.error || data?.Error || 'Device request failed. Check the connection.');
     }
     if (path === '/connect_device' && data?.connected) deviceSession = response.headers.get('X-LocaPort-Session');
@@ -318,7 +324,7 @@ async function exitApp() {
         await requestDevice('/exit', {});
         connected = simulating = false;
         stopped = true;
-        statusMessage('LocaPort has stopped. You can close this tab.');
+        statusMessage('LocaPort has stopped.');
     } catch (error) {
         statusMessage(error.message, true);
     } finally {

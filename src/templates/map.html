@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if config.STADIA_ENABLED %} data-stadia{% endif %}{% if config.HOST_LOCATION %} data-host-location{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -50,8 +50,9 @@
             <div id="layer-list" class="floating" hidden>
                 <label for="layer">Map style</label>
                 <select id="layer"></select>
+                <button id="fit-map" class="link">Show pin, route or world</button>
             </div>
-            <button id="recenter" class="floating" title="Show selection or world" aria-label="Recenter">{{ icon('target') }}</button>
+            <button id="recenter" class="floating" title="Use my location" aria-label="Use my location">{{ icon('target') }}</button>
             <div class="floating zoom">
                 <button id="zoom-in" aria-label="Zoom in">{{ icon('plus') }}</button>
                 <button id="zoom-out" aria-label="Zoom out">{{ icon('minus') }}</button>
@@ -149,7 +150,7 @@
                 <p id="route-status" aria-live="polite"></p>
             </div>
             <div id="saved-view" hidden>
-                <p id="saved-help">Saved points stay in this tab. Export to keep a copy.</p>
+                <p id="saved-help">Saved points stay in this window. Export to keep a copy.</p>
                 <ul id="saved-list"></ul>
             </div>
             <div class="row" id="files" hidden>
@@ -179,6 +180,12 @@
     {{ caller() }}
 </dialog>
 {% endmacro %}
+{% call modal('location-consent', 'Start at your location?') %}
+    <p>LocaPort can check this computer’s location once each time it opens. Map providers will see the area you view.</p>
+    <p>Opening Fuel prices searches near this pin online by default. You can turn that off in Settings. This won’t move your iPhone.</p>
+    <button id="use-location" class="primary full">Use my location</button>
+    <button id="use-world" class="outline full">Start with the world map</button>
+{% endcall %}
 {% call modal('about', 'About LocaPort') %}{% include 'credits.html' %}{% endcall %}
 {% call modal('developerModeRequiredModal', 'Enable Developer Mode') %}
     <p>On iOS 16 or later, LocaPort needs Developer Mode to simulate a location. Apple warns that it reduces device security.</p>
@@ -208,6 +215,13 @@
 {% endcall %}
 {% call modal('settings-dialog', 'Settings') %}
     <form id="settings-form">
+        {% if config.HOST_LOCATION %}
+        <label class="check">
+            <input type="checkbox" id="locate-at-start" aria-describedby="locate-help">
+            Use my location on startup
+        </label>
+        <p id="locate-help">Center the map on this computer once when LocaPort opens. Map providers see the area. The target button works independently.</p>
+        {% endif %}
         <label for="default-currency">Fuel price currency</label>
         <select id="default-currency"><option value="auto">Local currency</option></select>
         <label for="default-fuel-units">Fuel price unit</label>
@@ -221,8 +235,8 @@
             <input type="checkbox" id="auto-fuel-search" checked aria-describedby="auto-fuel-help">
             Search the map location automatically
         </label>
-        <p id="auto-fuel-help">Opening Fuel prices can share the selected area with online providers. Turn this off to review the location before searching.</p>
-        <p>These preferences are saved in this browser. Local prices follow the search country.</p>
+        <p id="auto-fuel-help">Opening Fuel prices searches online near your map pin, including this computer’s location. Turn this off to review the location before searching.</p>
+        <p>These preferences are saved in LocaPort. Local prices follow the search country.</p>
         <button class="primary full">Save settings</button>
     </form>
 {% endcall %}
@@ -325,7 +339,7 @@
     </p>
 {% endcall %}
 {% call modal('exit-dialog', 'Exit LocaPort?') %}
-    <p>This disconnects your device and stops the local server.</p>
+    <p>This disconnects your device and closes LocaPort.</p>
     <button class="primary full" id="confirm-exit">Exit LocaPort</button>
 {% endcall %}
 </body>

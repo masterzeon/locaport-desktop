@@ -9,7 +9,7 @@ icons="$work/LocaPort.iconset"
 mkdir "$icons"
 source_svg=src/static/mark.svg
 
-# PNGs for desktop launchers, the status window and the system tray.
+# PNGs for desktop launchers, the main window and the system tray.
 for size in 16 20 24 32 40 48 64 96 128 256 512; do
     rsvg-convert -w "$size" -h "$size" "$source_svg" -o "$work/$size.png"
 done

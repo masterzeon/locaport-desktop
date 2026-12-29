@@ -83,6 +83,9 @@ pyiosbackup==0.2.4
 pykdebugparser==1.10.2
 pylzss==0.3.9
 pymobiledevice3==11.84.0
+pyside6-addons==6.12.1
+pyside6-essentials==6.12.1
+pyside6-webengine==6.12.1.140
 python-dateutil==4.0.0
 python-dotenv==1.2.5
 python-pcapng==2.1.1
@@ -96,6 +99,7 @@ requests==2.34.2
 rich==15.0.0
 setuptools==84.2.1
 shellingham==1.5.4
+shiboken6==6.12.1
 sslpsk-pmd3==1.2.2 ; python_full_version < '3.13'
 stack-data==0.6.3
 starlette==1.11.2

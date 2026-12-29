@@ -21,8 +21,7 @@ data += [
 ]
 data.append((str(root / "images" / "*.png"), "images"))
 data.append((str(root / "src/apple-root.pem"), "."))
-for package in ("pymobiledevice3", "pycountry"):
-    data += collect_data_files(package)
+data += collect_data_files("pymobiledevice3")
 for package in ("pymobiledevice3", "pycountry", "Flask", "requests"):
     data += copy_metadata(package, recursive=True)
 
@@ -39,16 +38,29 @@ a = Analysis(
     [str(root / "src/main.py")],
     datas=data,
     binaries=binaries,
-    # No ImageMath features are needed by the location service.
-    excludes=["PIL.ImageMath", "PIL._imagingmath"],
+    hookspath=[str(root / "tools/pyinstaller-hooks")],
+    excludes=[
+        "PIL.ImageMath",
+        "PIL._imagingmath",
+        "tkinter",
+        # pymobiledevice3's interactive CLI shell is not part of LocaPort.
+        "IPython",
+        "jedi",
+    ],
 )
 if any(
     "imagingmath" in name.lower() or name == "PIL.ImageMath"
     for name, _, _ in a.pure + a.binaries
 ):
     raise RuntimeError("Unexpected Pillow ImageMath module in package")
-if not any(module == "tkinter" for module, _, _ in a.pure):
-    raise RuntimeError("Build Python needs Tk for the desktop controls")
+if not any(
+    "QtWebEngineProcess" in path for path, _, _ in a.binaries + a.datas
+):
+    raise RuntimeError("Missing the bundled Qt WebEngine helper")
+if mac and not any(
+    "libqtposition_cl.dylib" in path for path, _, _ in a.binaries
+):
+    raise RuntimeError("Missing the Qt Core Location plugin")
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
@@ -73,6 +85,10 @@ if mac:
         info_plist={
             "CFBundleVersion": version,
             "CFBundleShortVersionString": version,
+            "NSLocationUsageDescription": (
+                "LocaPort uses your Mac's location to center the map. "
+                "Map providers receive requests for the visible area."
+            ),
             "NSLocalNetworkUsageDescription": (
                 "LocaPort uses the local network to find and connect "
                 "to your paired iPhone."

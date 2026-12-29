@@ -1,6 +1,6 @@
 # Signing LocaPort releases
 
-This optional plan covers verified publisher signatures for future releases. LocaPort 1.1.1 builds without paid signing accounts. The current [release workflow](../.github/workflows/release.yml) runs pre-commit checks, packages the app and prepares a draft for new version tags. It does not use signing secrets. Completing account setup alone does not change the packages.
+This optional plan covers verified publisher signatures for future releases. LocaPort 1.1.2 builds without paid signing accounts. The current [release workflow](../.github/workflows/release.yml) runs pre-commit checks, packages the app and prepares a draft for new version tags. It does not use signing secrets. Completing account setup alone does not change the packages.
 
 ## Choose the publisher
 

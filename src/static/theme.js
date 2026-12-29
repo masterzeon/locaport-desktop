@@ -12,10 +12,7 @@
     function apply() {
         root.dataset.theme = preference;
         const dark = preference === 'dark' || (preference === 'auto' && Boolean(system?.matches));
-        if (dark !== root.classList.contains('dark')) {
-            root.classList.toggle('dark', dark);
-            document.dispatchEvent(new Event('themechange'));
-        }
+        root.classList.toggle('dark', dark);
     }
     apply();
     if (system?.addEventListener) system.addEventListener('change', apply);

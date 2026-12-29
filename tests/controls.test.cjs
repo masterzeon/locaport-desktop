@@ -8,6 +8,7 @@ const path = require('node:path');
 function controls(fetch) {
     const elements = {};
     const document = {
+        documentElement: {hasAttribute: () => false},
         addEventListener() {},
         getElementById(id) {
             return elements[id] ??= {value: '', style: {}, classList: {toggle() {}}};
@@ -18,6 +19,11 @@ function controls(fetch) {
     app.get('device').value = JSON.stringify({Identifier: 'test', ConnectionType: 'USB'});
     return app;
 }
+
+test('embedded requests preserve backend error status for non-JSON errors', async () => {
+    const app = controls(() => new Response('Too large', {headers: {'X-LocaPort-Status': '413'}}));
+    await assert.rejects(app.requestDevice('/set_location', {}), /Device request failed/);
+});
 
 test('a missing tunnel never enables the buttons, even after choosing a point', async () => {
     const app = controls(() => Response.json({rsd_data: null}));

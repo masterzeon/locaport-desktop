@@ -192,6 +192,8 @@ footer .link { color: var(--muted); font-size: 12px; }
 #map-tools button { width: 46px; height: 46px; }
 #map-tools .icon { width: 21px; height: 21px; }
 #recenter { margin-top: auto; }
+#recenter[aria-busy=true] { color: var(--accent); cursor: progress; }
+#map-tools #fit-map { width: 100%; height: 32px; margin-top: 8px; }
 .zoom { display: grid; overflow: hidden; }
 .zoom button { border-radius: 0; }
 .zoom button + button { border-top: 1px solid var(--line); }
@@ -230,6 +232,7 @@ footer .link { color: var(--muted); font-size: 12px; }
 dialog { width: min(380px,92vw); color: var(--text); background: var(--surface); border: 0; border-radius: 20px; padding: 23px; box-shadow: var(--shadow); }
 dialog::backdrop { background: #0c182c5e; backdrop-filter: blur(4px); }
 dialog > .row { margin-bottom: 12px; }
+#use-world { margin-top: 10px; }
 dialog label { margin: 14px 0 6px; }
 dialog p, dialog textarea { margin: 12px 0; }
 dialog textarea { height: auto; padding: 10px; resize: vertical; }

@@ -357,7 +357,7 @@ function initializeFuel() {
         return roadUnits(code, speed, unitPreference).miles;
     }
 
-    function startSearch() {
+    async function startSearch(id, locating) {
         const local = roadCountry || countries.dataset.country;
         countries.selectedIndex = -1;
         if (!manualRadiusUnit) miles = marketMiles(local);
@@ -366,6 +366,16 @@ function initializeFuel() {
         showRadius();
         updateLocationPrompt(local, true);
         element('fuel-nearby').hidden = element('station-source').hidden = false;
+        if (locating) {
+            // The menu can open before the operating system returns a fix.
+            // Never send an old pin or replace a query typed in the meantime.
+            element('fuel-point').hidden = true;
+            cityField.value = stationQuery = '';
+            clearPrice(findingLocation);
+            const point = await locating;
+            if (id !== generation || !dialog.open) return;
+            stationQuery = point || '';
+        }
         element('fuel-point').hidden = !parsePoint(element('coordinates').value);
         cityField.value = stationQuery;
         if (stationQuery && prices.autoSearch()) findNearby(stationQuery);
@@ -415,6 +425,7 @@ function initializeFuel() {
 
     async function chooseMode(next, file) {
         const id = ++generation;
+        const locating = next === 'stations' && pendingPosition?.result;
         mode = next;
         for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.fuel === mode));
         const point = parsePoint(element('coordinates').value);
@@ -434,10 +445,10 @@ function initializeFuel() {
                 if (file) {
                     if (file.size > 4194304) return clearPrice('Choose a CSV smaller than 4 MB.');
                     const response = await fetch('/api/fuel/import', {
-                        method: 'POST', headers: {'Content-Type': 'text/csv'}, body: file
+                        method: 'POST', headers: {'Content-Type': 'text/csv'}, body: await file.arrayBuffer()
                     });
                     if (id !== generation) return;
-                    if (!response.ok) return clearPrice('No valid stations. Check the CSV template.');
+                    if (!requestSucceeded(response)) return clearPrice('No valid stations. Check the CSV template.');
                     const parsed = await response.json();
                     if (id !== generation) return;
                     imported = parsed;
@@ -458,13 +469,13 @@ function initializeFuel() {
             if (id === generation) clearPrice('Prices unavailable. Please try again.');
             return;
         }
-        if (id !== generation) return;
+        if (id !== generation || !dialog.open) return;
         const rows = Object.values(data).sort(byName);
         if (!rows.length) return clearPrice(mode === 'file' ? 'Choose a station CSV.' : 'Prices unavailable.');
         for (const row of rows) option(countries, row.name, row.code, row);
         if (mode === 'stations') {
             countries.disabled = true;
-            startSearch();
+            await startSearch(id, locating);
             return;
         }
         prices.loadRates();

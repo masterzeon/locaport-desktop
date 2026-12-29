@@ -34,7 +34,9 @@ For release builds and the final package checks, see [Packaging LocaPort](releas
 
 ## Desktop controls and icons
 
-The Tk status window runs on the main thread. The HTTP worker owns device cleanup. Use `--no-browser` to see just the window or add `--no-desktop` for a terminal-only session. On a Mac with Apple silicon, run the following to exercise both quit paths with a temporary server and a simulated browser.
+Qt WebEngine renders the same HTML, JavaScript and CSS as the browser tests. The `locaport://app/` scheme in [desktop.py](../src/desktop.py) uses [transport.py](../src/transport.py) to dispatch calls in memory. Keep Qt objects on the GUI thread. Only forward required headers and preserve the session token and response status. The app has no HTTP listener.
+
+Run the following Apple Silicon tests to exercise the native renderer with simulated discovery and a temporary export directory. They check the first-launch choice, target button, simulation, CSV import, downloads, Help and both exit paths with Python socket binding blocked. Two additional launches check that theme, units and startup preferences persist and the second launch uses a new synthetic position. Never request a real location in automated checks.
 
 ```sh
 uv run --managed-python --isolated --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -p desktop_smoke.py -v
@@ -44,7 +46,7 @@ Use [src/static/mark.svg](../src/static/mark.svg) as the only artwork source. Af
 
 ## Browser checks
 
-The release workflow runs the [Chromium smoke tests](../tests/browser_smoke.py) after the hooks. They serve the app on a temporary loopback port, simulate device operations, and use test responses for map tiles and search. To run them locally, first install the matching Playwright browser and then run the suite.
+The release workflow runs the [Chromium smoke tests](../tests/browser_smoke.py) after the hooks. Only this test harness serves the templates on a temporary loopback port. The tests simulate device operations, and use test responses for map tiles and search. To run them locally, first install the matching Playwright browser and then run the suite.
 
 ```sh
 uv run --isolated --python 3.12 --with playwright==1.66.1 playwright install --only-shell chromium
