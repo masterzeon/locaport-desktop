@@ -22,17 +22,17 @@ When bumping the version, refresh the examples in this guide, the [FAQ](../FAQ.m
 
 ## Package filenames
 
-These examples show what the current build produces with version 1.1.0. For previously published builds, use the filenames in that release's checksum manifest.
+These examples show what the current build produces with version 1.1.1. For previously published builds, use the filenames in that release's checksum manifest.
 
 | Target | File | How to use it |
 | --- | --- | --- |
-| macOS Apple Silicon | `LocaPort-arm-v1.1.0.dmg` | Open the disk image and drag LocaPort to Applications. |
-| macOS Intel x64 | `LocaPort-x86-v1.1.0.dmg` | Use the Intel build on an Intel Mac. |
-| macOS Apple Silicon ZIP | `LocaPort-macos-arm64-v1.1.0.app.zip` | Extract the app in Finder and move it to Applications. |
-| macOS Intel ZIP | `LocaPort-macos-x64-v1.1.0.app.zip` | Extract the Intel app in Finder and move it to Applications. |
-| Windows x64 | `LocaPort-Windows-v1.1.0.exe` | Run the standalone executable. |
-| Ubuntu x64 | `LocaPort-ubuntu-v1.1.0.zip` | Extract the entire folder and run `./LocaPort/LocaPort`. Keep `_internal` beside the executable. |
-| Tagged source | `LocaPort-source-v1.1.0.zip` | Includes the application, GPLv3 license, notices and build instructions from the same commit. |
+| macOS Apple Silicon | `LocaPort-arm-v1.1.1.dmg` | Open the disk image and drag LocaPort to Applications. |
+| macOS Intel x64 | `LocaPort-x86-v1.1.1.dmg` | Use the Intel build on an Intel Mac. |
+| macOS Apple Silicon ZIP | `LocaPort-macos-arm64-v1.1.1.app.zip` | Extract the app in Finder and move it to Applications. |
+| macOS Intel ZIP | `LocaPort-macos-x64-v1.1.1.app.zip` | Extract the Intel app in Finder and move it to Applications. |
+| Windows x64 | `LocaPort-Windows-v1.1.1.exe` | Run the standalone executable. |
+| Ubuntu x64 | `LocaPort-ubuntu-v1.1.1.zip` | Extract the entire folder and run `./LocaPort/LocaPort`. Keep `_internal` beside the executable. |
+| Tagged source | `LocaPort-source-v1.1.1.zip` | Includes the application, GPLv3 license, notices and build instructions from the same commit. |
 | SHA-256 checksums | `SHA256SUMS.txt` | Covers all seven downloads above. |
 
 The Ubuntu build runs on a 22.04 runner. Other Linux distributions may have incompatible system libraries. In the extracted folder, run `./LocaPort --install-launcher` to register the application icon in your desktop menu. The launcher refers to this folder. Run the command again if you move it.
@@ -41,7 +41,7 @@ The application includes Python. Device access still depends on the host's Apple
 
 ## Release notes
 
-Add a heading matching the tag, for example `## v1.1.0`, in [CHANGELOG.md](../CHANGELOG.md). The [notes generator](../tools/release_notes.py) uses that version's highlights or falls back to commit summaries. It checks that all seven downloads and the checksum manifest are present and nonempty, then generates the feature overview, package list and versioned setup links. The workflow shows a preview in the job summary and uploads a separate `release-notes` artifact.
+Add a heading matching the tag, for example `## v1.1.1`, in [CHANGELOG.md](../CHANGELOG.md). The [notes generator](../tools/release_notes.py) uses that version's highlights or falls back to commit summaries. It checks that all seven downloads and the checksum manifest are present and nonempty, then generates the feature overview, package list and versioned setup links. The workflow shows a preview in the job summary and uploads a separate `release-notes` artifact.
 
 The default GitHub-hosted Apple Silicon job targets `macos-26` and Intel uses `macos-15-intel`. For tag pushes and manual builds from main, [Retry Mac runner timeouts](../.github/workflows/retry-macos.yml) can request up to four retries of the same run. Every unsuccessful job must be a Mac build with no runner, no steps and a GitHub annotation confirming that no host was assigned. Successful builds carry over. A failed test, a manual cancellation or a moved tag stops automatic retries.
 
@@ -66,7 +66,7 @@ To recover an unpublished release after a workflow change, run **Package LocaPor
 
 ## Create a release candidate
 
-Set `CURRENT_VERSION` to the desired numeric version such as `1.1.0`, without a leading `v`. Commit it with the changes before tagging. Once the tested commit is on GitHub's `main`, use a clean checkout and confirm the commit shown below is the one you tested.
+Set `CURRENT_VERSION` to the desired numeric version such as `1.1.1`, without a leading `v`. Commit it with the changes before tagging. Once the tested commit is on GitHub's `main`, use a clean checkout and confirm the commit shown below is the one you tested.
 
 ```sh
 git switch main
@@ -75,16 +75,16 @@ git status --short
 git log -1 --oneline origin/main
 ```
 
-For version 1.1.0, create an annotated tag on the verified remote commit and push just that tag.
+For version 1.1.1, create an annotated tag on the verified remote commit and push just that tag.
 
 ```sh
-git tag -a v1.1.0 origin/main -m "LocaPort 1.1.0"
-git push origin refs/tags/v1.1.0
+git tag -a v1.1.1 origin/main -m "LocaPort 1.1.1"
+git push origin refs/tags/v1.1.1
 ```
 
 Tags point to commits. The workflow checks that the tagged commit is reachable from `origin/main` and that the tag matches `CURRENT_VERSION`. A later commit landing on main will not invalidate an earlier tested commit. Protect release tags with a GitHub ruleset limiting who can create or change `v*` tags. Avoid moving published tags.
 
-On the **Releases** page, review the generated **LocaPort Desktop v1.1.0** draft and test the actual downloads. Each run rebuilds the packages. Their hashes may differ from a previous manual run. From the extracted download directory, use `sha256sum -c SHA256SUMS.txt` on Ubuntu or `shasum -a 256 -c SHA256SUMS.txt` on macOS. In PowerShell use `Get-FileHash .\LocaPort-Windows-v1.1.0.exe -Algorithm SHA256` and compare it with the manifest.
+On the **Releases** page, review the generated **LocaPort Desktop v1.1.1** draft and test the actual downloads. Each run rebuilds the packages. Their hashes may differ from a previous manual run. From the extracted download directory, use `sha256sum -c SHA256SUMS.txt` on Ubuntu or `shasum -a 256 -c SHA256SUMS.txt` on macOS. In PowerShell use `Get-FileHash .\LocaPort-Windows-v1.1.1.exe -Algorithm SHA256` and compare it with the manifest.
 
 ### Before public distribution
 
