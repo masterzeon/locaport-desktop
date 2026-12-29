@@ -14,6 +14,12 @@ Run one of these commands in the download directory, substituting your filename.
 
 If the values differ, stop and discard the download. A matching checksum helps check file integrity. It does not establish who published the file. If your computer blocks the app, review the warning and your device policy. You can also review and run the source. Do not disable system protections.
 
+## I closed the tab. How do I reopen LocaPort or stop it?
+
+Closing a browser tab leaves the local server running. In builds with desktop controls, select LocaPort in the Dock or taskbar. You can also click the blue pin in the menu bar or system tray if it appears. Choose **Open in Browser** to open a fresh page. Unsaved routes and bookmarks belong to the old tab.
+
+Choose **Quit LocaPort** or close the status window to disconnect and stop the server. Minimize the window to keep it running. Without desktop controls, open [127.0.0.1:54321](http://127.0.0.1:54321) or your custom port and choose **Exit**. If you started it in a terminal, Ctrl+C also stops the server.
+
 ## The page does not open
 
 Start LocaPort first. Open [http://127.0.0.1:54321](http://127.0.0.1:54321) on the same computer. If you started it with a different port, use that port instead. Only one copy can listen on a port. Click Exit in the old copy or stop its terminal process, then relaunch.

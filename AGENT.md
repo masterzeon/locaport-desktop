@@ -10,9 +10,12 @@ Keep secrets, device identifiers and personal location data out of this file.
 - LocaPort is a GPLv3 desktop fork based on commit
   `16f33211afa070c7c07729519cd0b8d8488b384c`. Preserve the original credits,
   license and modification notices. Do not inspect later upstream code.
-- Version 1.0.0 was released. Development for 1.1.0 is on `dev`.
-  The user authorized pushing this development snapshot to `origin/dev`.
-  Keep `main`, release tags and published downloads unchanged.
+- Version 1.1.0 was released from PR #1's merge commit db83d6f. Desktop
+  controls are being proposed from `dev` to `main` for review. Keep tags
+  and published downloads unchanged unless the user requests otherwise.
+- Run local tests only on Apple Silicon macOS. Leave Windows, Linux and
+  Intel Mac testing to the GitHub Actions build when changes reach main.
+  Do not start containers or emulated targets for those tests locally.
 - Flask listens on loopback, normally port 54321. Run locally with
   `uv run --python 3.12 --with-requirements requirements.txt python src/main.py`.
   Keep tests independent of real phones. Avoid interrupting a device session.
@@ -99,3 +102,14 @@ Keep secrets, device identifiers and personal location data out of this file.
   Rebuild the bundle with the steps in docs/development.md. Pre-commit,
   npm audit, 88 Python, 15 Node and 34 Chromium tests passed, along with
   three Firefox import checks and a temporary Apple Silicon package test.
+- 2026-12-28. The v1.1.0 Actions build passed on all four targets and
+  all release checksums were verified. The desktop changes that follow
+  are unreleased. The native status window uses Tk on the main thread.
+  Both Quit and web Exit stop the same server and clean up the phone.
+  Keep the artwork in src/static/mark.svg and regenerate the desktop icons
+  with tools/build_icons.sh. See docs/development.md for GUI tests.
+  Pushes to main also test the native packages without uploading them.
+  Local Apple Silicon checks passed 92 Python, 15 Node, 34 Chromium and
+  two native desktop tests, plus actionlint. The signed ad hoc ARM64
+  preview passed DMG, ZIP icon, packaged web Exit and macOS Quit checks.
+  Devices were simulated. Other targets await GitHub Actions on main.

@@ -1,5 +1,10 @@
 # LocaPort changes
 
+## Unreleased
+
+- Reopen the browser or quit the server from a desktop status window. On supported desktops, click the LocaPort pin in the menu bar or system tray to show the window.
+- Use the same pin as the application icon on macOS, Windows and Linux. The Linux package includes an optional Applications menu launcher.
+
 ## v1.1.0
 
 - Read GPX and KML files locally without creating a browser document from imported markup. Saved names and notes display as plain text.

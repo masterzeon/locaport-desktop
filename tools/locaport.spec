@@ -19,6 +19,7 @@ data = [
 data += [
     (str(root / "src" / folder), folder) for folder in ("templates", "static")
 ]
+data.append((str(root / "images" / "*.png"), "images"))
 data.append((str(root / "src/apple-root.pem"), "."))
 for package in ("pymobiledevice3", "pycountry"):
     data += collect_data_files(package)
@@ -46,6 +47,8 @@ if any(
     for name, _, _ in a.pure + a.binaries
 ):
     raise RuntimeError("Unexpected Pillow ImageMath module in package")
+if not any(module == "tkinter" for module, _, _ in a.pure):
+    raise RuntimeError("Build Python needs Tk for the desktop controls")
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
@@ -54,6 +57,7 @@ exe = EXE(
     a.datas if windows else [],
     exclude_binaries=not windows,
     name=name,
+    icon=str(root / "images/LocaPort.ico") if windows else None,
     console=not (windows or mac),
     upx=False,
 )
@@ -63,6 +67,7 @@ if mac:
     app = BUNDLE(
         bundle,
         name=name + ".app",
+        icon=str(root / "images/LocaPort.icns"),
         bundle_identifier="com.github.masterzeon.locaport",
         version=version,
         info_plist={

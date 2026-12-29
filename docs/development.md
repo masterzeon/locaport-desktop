@@ -19,7 +19,7 @@ Ruff formats Python to 79 columns and fixes safe lint issues. Flake8 checks for 
 
 Every commit checks JavaScript syntax and runs the browser controls, Python smoke tests, [release notes tests](../tests/test_release_notes.py) and [Mac retry tests](../tests/test_retry_macos.py), even for documentation changes.
 
-GitHub runs `pre-commit run --all-files --show-diff-on-failure` on pushes to main, pull requests targeting main, version tags and manual runs. The [release workflow](../.github/workflows/release.yml) requires a successful check before packaging. Only manual runs and version tag pushes build packages.
+GitHub runs `pre-commit run --all-files --show-diff-on-failure` on pushes to main, pull requests targeting main, version tags and manual runs. The [release workflow](../.github/workflows/release.yml) requires a successful check before packaging. Pushes to main exercise all four native packages. Only manual runs and version tag pushes upload packages.
 
 ## Run a test suite directly
 
@@ -31,6 +31,16 @@ node --test tests/controls.test.cjs
 [The smoke tests](../tests/test_smoke.py) simulate device discovery, pairing, developer tunnels, location changes and failures. [The control tests](../tests/controls.test.cjs) exercise button states and requests without a browser. Neither suite needs a phone. Verify real USB and Wi-Fi behavior separately using the [README](../README.md#connect-by-usb).
 
 For release builds and the final package checks, see [Packaging LocaPort](releases.md).
+
+## Desktop controls and icons
+
+The Tk status window runs on the main thread. The HTTP worker owns device cleanup. Use `--no-browser` to see just the window or add `--no-desktop` for a terminal-only session. On a Mac with Apple silicon, run the following to exercise both quit paths with a temporary server and a simulated browser.
+
+```sh
+uv run --managed-python --isolated --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -p desktop_smoke.py -v
+```
+
+Use [src/static/mark.svg](../src/static/mark.svg) as the only artwork source. After changing it, run `bash tools/build_icons.sh` on macOS with librsvg, ImageMagick and iconutil installed. Commit the generated files in `images/` with the SVG. The package builds use the checked-in icons directly.
 
 ## Browser checks
 

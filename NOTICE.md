@@ -25,6 +25,11 @@ The iOS device work draws on these GPLv3 community contributions to GeoPort.
 LocaPort uses pymobiledevice3 by the pymobiledevice3 contributors.
 Map data and tile provider attributions appear on the map.
 
+On 2026-12-28 the LocaPort contributors added the desktop status window
+and compiled application icons from the existing LocaPort web mark.
+Desktop controls use Python's Tkinter and Tcl/Tk. The Tcl and Tk notices
+ship in src/static/vendor/tcltk/ and are linked from About.
+
 On 2026-12-28 the LocaPort contributors added verified HTTPS for developer
 image personalization. The Apple Inc. Root certificate (Apple Root CA)
 is provided by Apple Inc. for verifying the Apple signing service.
