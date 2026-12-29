@@ -1,6 +1,8 @@
 """Build and exercise one native LocaPort package. See docs/releases.md."""
 
+import os
 import platform
+import plistlib
 import re
 import shutil
 import socket
@@ -64,6 +66,8 @@ def smoke_test(executable):
                 "/static/vendor/saxes/saxes.js": "SaxesParser",
                 "/static/vendor/saxes/LICENSE": "The ISC License",
                 "/static/vendor/saxes/xmlchars-LICENSE.txt": "xmlchars",
+                "/static/vendor/tcltk/Tcl-LICENSE.txt": "Regents",
+                "/static/vendor/tcltk/Tk-LICENSE.txt": "Regents",
                 "/static/locaport.css": ".workspace",
                 "/static/icons.svg": 'id="pin"',
                 "/static/mark.svg": "<svg",
@@ -92,6 +96,10 @@ def smoke_test(executable):
 
 
 def make_dmg(app, destination):
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    icon = app / "Contents/Resources" / info["CFBundleIconFile"]
+    if icon.read_bytes() != (ROOT / "images/LocaPort.icns").read_bytes():
+        raise RuntimeError("Incorrect Mac application icon")
     subprocess.run(
         ["codesign", "--verify", "--deep", "--strict", app], check=True
     )
@@ -127,6 +135,37 @@ def make_zip(folder, destination):
     with ZipFile(destination) as archive:
         if bad_file := archive.testzip():
             raise RuntimeError(f"Corrupt file in Linux package: {bad_file}")
+
+
+def check_linux_launcher(executable):
+    with tempfile.TemporaryDirectory() as data:
+        subprocess.run(
+            [executable, "--install-launcher"],
+            env={**os.environ, "XDG_DATA_HOME": data},
+            timeout=30,
+            check=True,
+        )
+        entry = (
+            Path(data) / "applications/com.github.masterzeon.locaport.desktop"
+        )
+        lines = entry.read_text(encoding="utf-8").splitlines()
+        icon = executable.parent / "_internal/images/LocaPort.png"
+        if (
+            f'Exec="{executable}"' not in lines
+            or f"Icon={icon}" not in lines
+            or icon.read_bytes() != (ROOT / "images/LocaPort.png").read_bytes()
+        ):
+            raise RuntimeError("Incorrect Linux launcher or icon")
+
+
+def check_windows_icon(executable):
+    from PyInstaller.utils.win32.icon import IconFile
+
+    # Each ICO resolution becomes a separate resource in the PE file.
+    icons = IconFile(ROOT / "images/LocaPort.ico").images
+    binary = executable.read_bytes()
+    if not icons or not all(image in binary for image in icons):
+        raise RuntimeError("Missing Windows application icon")
 
 
 def package(frozen):
@@ -182,8 +221,10 @@ def package(frozen):
                     raise RuntimeError("Invalid Mac application archive")
             archive.replace(DIST / archive.name)
         elif suffix == "zip":
+            check_linux_launcher(executable)
             make_zip(executable.parent, candidate)
         else:
+            check_windows_icon(executable)
             shutil.copy2(executable, candidate)
         candidate.replace(destination)
     print(f"Built {destination}")

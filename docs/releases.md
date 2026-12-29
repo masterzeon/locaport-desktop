@@ -1,8 +1,8 @@
 # Packaging LocaPort
 
-The [Package LocaPort workflow](../.github/workflows/release.yml) first runs the [same pre-commit checks as local commits](development.md) against every tracked file. Pushes to main and pull requests targeting main stop after validation. A manual run produces downloadable test files by default. Pushing a version tag or explicitly rebuilding an existing tag from main creates a **draft** release after all four builds pass. Publishing is a separate step.
+The [Package LocaPort workflow](../.github/workflows/release.yml) first runs the [same pre-commit checks as local commits](development.md) against every tracked file. Pull requests targeting main stop after validation. Pushes to main also build and test all four native packages without uploading downloads or creating a release. A manual run produces downloadable test files by default. Pushing a version tag or explicitly rebuilding an existing tag from main creates a **draft** release after all four builds pass. Publishing is a separate step.
 
-Each build uses Python 3.12 and [PyInstaller](https://pyinstaller.org/) on its target operating system. Each runner repeats the Python smoke suite with the pinned build dependencies before launching the packaged executable.
+Each build uses Python 3.12 with Tk and [PyInstaller](https://pyinstaller.org/) on its target operating system. Each runner repeats the Python smoke suite, exercises the desktop controls, checks the application icon and launches the packaged executable. Linux runs the GUI checks under Xvfb. The Mac jobs use uv-managed Python with Tk.
 
 ## Where the version comes from
 
@@ -11,7 +11,7 @@ Set the numeric app version in [CURRENT_VERSION](../CURRENT_VERSION). Use the sa
 | File | How it uses the version |
 | --- | --- |
 | [src/app_info.py](../src/app_info.py) | Reads the version for source and packaged apps. |
-| [src/main.py](../src/main.py), [map.html](../src/templates/map.html) and [credits.html](../src/templates/credits.html) | Display the version on the About button and in the credits. |
+| [src/desktop.py](../src/desktop.py), [src/main.py](../src/main.py), [map.html](../src/templates/map.html) and [credits.html](../src/templates/credits.html) | Display the version in the status window, on the About button and in the credits. |
 | [src/stations.py](../src/stations.py) | Identifies LocaPort in the User-Agent sent to the station provider. |
 | [tools/locaport.spec](../tools/locaport.spec) | Bundles the version file and sets both macOS bundle version fields. |
 | [tools/package.py](../tools/package.py) | Names the native downloads and checks the version served by the executable. |
@@ -35,7 +35,9 @@ These examples show what the current build produces with version 1.1.0. For prev
 | Tagged source | `LocaPort-source-v1.1.0.zip` | Includes the application, GPLv3 license, notices and build instructions from the same commit. |
 | SHA-256 checksums | `SHA256SUMS.txt` | Covers all seven downloads above. |
 
-The Ubuntu build runs on a 22.04 runner. Other Linux distributions may have incompatible system libraries. The application includes Python. Device access still depends on the host's Apple device support, phone pairing and local network permissions. Stop any old copy using port 54321 before launching a package. Use **Exit** in the web UI to stop it.
+The Ubuntu build runs on a 22.04 runner. Other Linux distributions may have incompatible system libraries. In the extracted folder, run `./LocaPort --install-launcher` to register the application icon in your desktop menu. The launcher refers to this folder. Run the command again if you move it.
+
+The application includes Python. Device access still depends on the host's Apple device support, phone pairing and local network permissions. Stop any old copy using port 54321 before launching a package. Use **Quit LocaPort** in the status window or **Exit** in the web page.
 
 ## Release notes
 

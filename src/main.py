@@ -6,8 +6,8 @@ import csv
 import locale
 import logging
 import re
+import sys
 import threading
-import webbrowser
 
 import pycountry
 import requests
@@ -24,10 +24,11 @@ from werkzeug.exceptions import BadRequest
 from werkzeug.serving import make_server
 
 if __package__:
-    from . import fuel, fuel_money, station_search, stations
+    from . import desktop, fuel, fuel_money, station_search, stations
     from .app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
     from .devices import DeviceSession, SessionChanged, SessionError
 else:
+    import desktop
     import fuel
     import fuel_money
     import station_search
@@ -473,12 +474,30 @@ def main():
     parser.add_argument(
         "--no-browser", action="store_true", help="Skip opening the browser"
     )
+    parser.add_argument(
+        "--no-desktop", action="store_true", help="Skip the desktop controls"
+    )
+    if sys.platform == "linux" and getattr(sys, "frozen", False):
+        parser.add_argument(
+            "--install-launcher",
+            action="store_true",
+            help="Add this copy to your Applications menu and exit",
+        )
     parser.add_argument("--port", type=int, default=54321)
     parser.add_argument("--wifihost", help="Wi-Fi address of a paired device")
     parser.add_argument(
         "--udid", help="Device identifier for paired Wi-Fi discovery"
     )
     args = parser.parse_args()
+    if getattr(args, "install_launcher", False):
+        try:
+            path = desktop.install_launcher(
+                sys.executable, ROOT / "images/LocaPort.png"
+            )
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(f"Installed LocaPort launcher at {path}")
+        return
     devices.host, devices.identifier = args.wifihost, args.udid
     # Access logs and device libraries may log request URLs, local paths,
     # network addresses and pairing identifiers even during discovery.
@@ -488,16 +507,17 @@ def main():
     logging.getLogger("pymobiledevice3").setLevel(logging.CRITICAL)
     logging.getLogger("pymobiledevice3.bonjour").addFilter(bonjour_diagnostic)
     with make_server("127.0.0.1", args.port, app, threaded=True) as server:
-        url = f"http://127.0.0.1:{server.server_port}"
-        logger.info("LocaPort is running at %s", url)
-        if not args.no_browser:
-            webbrowser.open(url)
         try:
-            server.serve_forever()
+            desktop.run_server(
+                server,
+                devices.shutdown,
+                launch_browser=not args.no_browser,
+                desktop=not args.no_desktop,
+            )
         except KeyboardInterrupt:
             pass
         finally:
-            devices.shutdown()
+            server = None
 
 
 if __name__ == "__main__":

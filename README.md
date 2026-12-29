@@ -19,7 +19,16 @@ On macOS you can also download the `arm64` or `x64` app ZIP for your processor. 
 
 The Mac builds are ad hoc signed without Apple notarization. The Windows EXE is unsigned. You may see a security warning. Verify the download against the release's `SHA256SUMS.txt` and review the [installation FAQ](FAQ.md#why-does-my-computer-warn-me-about-the-download) before opening it.
 
-LocaPort opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Keep the app running while you use the page.
+LocaPort opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Closing the tab leaves the server running.
+
+### Desktop controls (development builds)
+
+Look for the blue LocaPort pin in the Dock or taskbar. The status window shows the local address and can be minimized. Where supported, clicking the pin in the menu bar or system tray brings the window back.
+
+- **Open in Browser** opens the running server again, even if you used a different port. Export routes and bookmarks before closing the tab to keep them.
+- **Quit LocaPort**, closing the status window, and **Exit** on the web page all stop the server and disconnect the device.
+
+On Ubuntu, you can add the extracted app to your Applications menu. Run `./LocaPort --install-launcher` from the folder containing the executable. Repeat this after moving the folder. No administrator access is needed.
 
 ## Connect by USB
 
@@ -100,7 +109,7 @@ cd locaport-desktop
 uv run --python 3.12 --with-requirements requirements.txt python src/main.py
 ```
 
-Use `--no-browser` after `src/main.py` to open the page yourself or `--port 54322` to use a different port. Run only one copy against a phone at a time.
+Use `--no-browser` after `src/main.py` to open the page yourself, `--no-desktop` to skip the status window, or `--port 54322` to use a different port. Combine both `--no-*` options for a terminal-only launch. The desktop controls use Python's Tk support. Without Tk or a display, use **Exit** in your browser or Ctrl+C in the terminal. Run only one copy against a phone at a time.
 
 ## Network use
 
