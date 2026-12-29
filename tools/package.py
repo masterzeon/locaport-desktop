@@ -1,4 +1,4 @@
-"""Build and exercise one native Loca-Port package. See docs/releases.md."""
+"""Build and exercise one native LocaPort package. See docs/releases.md."""
 
 import platform
 import re
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "CURRENT_VERSION").read_text().strip()
 BUILD = ROOT / "build"
 DIST = ROOT / "dist"
-NAME = "Loca-Port"
+NAME = "LocaPort"
 
 
 def smoke_test(executable):
@@ -44,12 +44,33 @@ def smoke_test(executable):
                         break
                 except OSError:
                     if time.monotonic() > deadline:
-                        raise TimeoutError("Packaged app did not start")
+                        raise TimeoutError(
+                            "Packaged app did not start"
+                        ) from None
                     time.sleep(0.25)
             for path, marker in {
                 "/": f"{NAME} {VERSION}",
                 "/static/locaport.js": "updateControls",
-                "/faq": NAME,
+                "/static/map.js": "initializeMap",
+                "/static/theme.js": "prefers-color-scheme",
+                "/static/units.js": "initializeUnits",
+                "/static/vendor/country-coder/country-coder.iife.js": (
+                    "roadSpeedUnit"
+                ),
+                "/static/vendor/country-coder/LICENSE.md": "ISC License",
+                "/static/fuel.js": "initializeFuel",
+                "/static/stations.csv": "country,station,lat,lon",
+                "/static/tracks.js": "initializeTracks",
+                "/static/vendor/saxes/saxes.js": "SaxesParser",
+                "/static/vendor/saxes/LICENSE": "The ISC License",
+                "/static/vendor/saxes/xmlchars-LICENSE.txt": "xmlchars",
+                "/static/locaport.css": ".workspace",
+                "/static/icons.svg": 'id="pin"',
+                "/static/mark.svg": "<svg",
+                "/static/vendor/leaflet/leaflet.js": "Leaflet",
+                "/static/vendor/leaflet/leaflet.css": ".leaflet-container",
+                "/static/vendor/leaflet/LICENSE": "BSD 2-Clause",
+                "/faq": 'id="enable-developer-mode-on-iphone"',
                 "/credits": "davesc63",
                 "/license": "GNU GENERAL PUBLIC LICENSE",
             }.items():

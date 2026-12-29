@@ -1,6 +1,6 @@
-# Loca-Port
+# LocaPort
 
-Loca-Port is a free, open-source desktop app for testing location changes on an iPhone. Connect over USB or Wi-Fi, choose a point or play a route, and check the result in Maps. The controls open in your browser on the same computer.
+LocaPort is a free, open-source desktop app for testing location changes on an iPhone. Connect over USB or Wi-Fi, choose a point or play a route, and check the result in Maps. The controls open in your browser on the same computer.
 
 This independent fork of GeoPort runs without an account, activation server or subscription. See [credits and changes](NOTICE.md) for the original authors and source.
 
@@ -8,38 +8,80 @@ This independent fork of GeoPort runs without an account, activation server or s
 
 Choose a [published release](https://github.com/masterzeon/locaport-desktop/releases) for your computer. If a package is unavailable, [run from source](#run-from-source).
 
-| Computer | Download | Start Loca-Port |
+| Computer | Download | Start LocaPort |
 | --- | --- | --- |
-| Mac with Apple silicon | `arm` DMG | Open the DMG, drag Loca-Port to Applications, then open it. |
+| Mac with Apple silicon | `arm` DMG | Open the DMG, drag LocaPort to Applications, then open it. |
 | Mac with Intel processor | `x86` DMG | Use the Intel DMG and follow the same steps. |
 | Windows x64 | `Windows` EXE | Run the executable. |
-| Ubuntu x64 | `ubuntu` ZIP | Extract the entire ZIP. From the extraction directory run `./Loca-Port/Loca-Port`. |
+| Ubuntu x64 | `ubuntu` ZIP | Extract the entire ZIP. Run the executable inside the extracted folder and keep `_internal` beside it. |
 
 On macOS you can also download the `arm64` or `x64` app ZIP for your processor. Extract it with Finder and move the app to Applications. Choose one download per computer. See [what changed](CHANGELOG.md).
 
 The Mac builds are ad hoc signed without Apple notarization. The Windows EXE is unsigned. You may see a security warning. Verify the download against the release's `SHA256SUMS.txt` and review the [installation FAQ](FAQ.md#why-does-my-computer-warn-me-about-the-download) before opening it.
 
-Loca-Port opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Keep the app running while you use the page.
+LocaPort opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Keep the app running while you use the page.
 
 ## Connect by USB
 
-1. Unlock your iPhone and connect it with a USB data cable. Accept **Trust This Computer** if prompted.
-2. On iOS 16 or newer, enable **Settings → Privacy & Security → Developer Mode**. Follow any restart and confirmation prompts.
-3. In Loca-Port, select **Refresh**, choose the **USB** entry and click **Connect Device**.
-4. Wait for **Connected** and the message that the location service is ready. The first connection may need internet access to download a developer image.
+1. Unlock your iPhone and connect it to a computer you trust using a USB data cable. Tap **Trust** on the iPhone if prompted.
+2. On iOS 16 or later, follow the [Developer Mode steps below](#enable-developer-mode-on-iphone) or [Apple’s guide](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/). Skip this step if Developer Mode is already on.
+3. In LocaPort, click **Refresh**, select the **USB** entry and click **Connect Device**.
+4. Wait for **Connected** and the location service ready message. The first connection may need internet access to download a developer image.
+
+### Enable Developer Mode on iPhone
+
+On the iPhone, open **Settings → Privacy & Security** and scroll to **Security**. If **Developer Mode** is visible, go straight to step 2.
+
+1. **If the switch is missing**, start developer pairing. Apple’s [Device Hub instructions](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub/) use a Mac with Xcode. Connect the unlocked iPhone by USB, open **Xcode → Open Developer Tool → Device Hub**, select the iPhone and click **Pair** if offered. Follow the prompts, then check the iPhone settings again.
+2. Tap **Developer Mode**, turn it on and read the security warning. If you want to proceed, tap **Restart**.
+3. After the restart, swipe up, tap **Enable** in the confirmation alert and enter your passcode **on the iPhone**.
+4. Return to LocaPort, click **Refresh**, select the phone and click **Connect Device**.
+
+On Windows or Linux, or if the switch is still missing, see [LocaPort’s USB request and troubleshooting steps](FAQ.md#enable-developer-mode-on-iphone). Apple explains the security implications and how to turn Developer Mode off in its [Developer Mode guide](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/).
 
 ## Simulate a location
 
-1. Double-click the map, enter coordinates such as `40.7128, -74.0060`, or enter a place name and click **Search**.
-2. Click **Simulate Location**. Open Maps on your iPhone and check your current location. Try a second point to confirm that the phone follows the change.
-3. To try a route, use **Draw Track** or load a GPX track, choose **Select Speed**, then **GPX Playback**.
-4. Click **Stop Location** and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close the local server.
+1. In **Point**, enter a ZIP code, postcode, city, address or coordinate pair and press Enter or click the search icon. Check the matched address above the map. You can also enter coordinates such as `40.7128, -74.0060`, double-click the map or select the blue crosshair. The map starts with the whole world in view and no point selected. Clear the point field to return to the world view, or use **Recenter** when no point or route is selected.
+2. Click **Simulate Location** and check Maps on the iPhone. Drag the pin and click **Simulate Location** again to move. While simulating, use the arrow keys outside a text field for small movements.
+3. To follow a route, open **Route → Draw track**, click at least two points and choose **Finish**. Alternatively use **Import file** to load a GPX, KML or GeoJSON track. Choose a speed and click **Play route**. Pausing holds the simulated position.
+4. Click the square **Stop Location** button and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close the local server.
+
+Use **Save** to name the selected point. **Saved** holds points in the current tab only. Choose **Export GeoJSON** to keep a copy of the saved points and route before reloading or exiting.
 
 Closing the browser tab alone leaves the app running. If the connection drops during simulation, reconnect and click **Stop Location**.
 
+## Units, appearance and fuel prices
+
+Use the **mph** or **km/h** menu beside the LocaPort name to save your default. **Auto** follows the country under the visible map centre, a selected point or the current route position. A bundled map of country boundaries handles this offline.
+
+| Road setting | Speed | Route and scale |
+| --- | --- | --- |
+| Auto | Local road units | Local distance units |
+| Metric | km/h | km, m |
+| US customary or Imperial | mph | mi, ft |
+
+In **Route**, use the dropdown beside **Speed** to override the units for presets or custom speed. With **Custom speed** selected, the dropdown sits beside the number. For example, select **Imperial** and enter `30` for 30 mph. Switching to **Metric** displays 48.28 km/h and preserves the actual speed. Choose **Use default** to follow the header setting again.
+
+Fuel prices default to the currency and pump unit where the search is centred. Open **Settings** to save a different currency, price unit or both in this browser. The two menus beside **Fuel type** override those defaults until you close the dialog. Road units stay independent. See [automatic unit selection](FAQ.md#how-does-auto-choose-units) for examples.
+
+Use the appearance control beside Help to choose **Auto (system)**, **Light** or **Dark**. Auto follows the browser's color preference, including changes while the page is open. It defaults to light if no preference is available.
+
+**Map layers → Auto** uses Stadia's OSM Bright in light mode and Alidade Dark in dark mode. Choose another layer, such as Satellite, to keep it active when the theme changes. The world view and street view use the same selected layer. Map tiles require an internet connection. If a layer fails to load, LocaPort tries OpenStreetMap. Select **Auto** to retry the original layer. Scroll over a place or pinch to zoom from the world view. Double-click to select a point and zoom in. The **+** button keeps the selected pin in view.
+
+Open **Fuel prices → Stations** to compare prices around a selected point. Without a point, LocaPort uses the centre of a closely zoomed map. At wider zooms the field starts empty. Enter a ZIP code, postcode, city, street address or coordinate pair and press Enter.
+
+1. Check the detected country and choose a fuel grade. If the match is wrong, add the country to the address or enter coordinates. LocaPort combines available station reports automatically.
+2. **Radius** starts at **60 miles (96.56 km)**. Enter a different distance and press Enter. Switching between **mi** and **km** converts the same distance. **Reset** restores 60 miles.
+3. When the circle reaches another supported country, **Cross-border** appears. **Auto** includes nearby Schengen countries from within Schengen and both sides of the Irish land border. US searches stay domestic by default. Choose **Include** or **This country only** to override it.
+4. The cheapest comparable price appears first. Cross-border results include the station’s local price alongside the comparison price. **≈** indicates an exchange-rate estimate. **Filter stations** narrows the list by name or street. **Show station on map** selects the reported coordinates. Simulation still requires a separate click.
+
+The search uses straight-line distance and has no station count limit. Some sources cover only certain areas or retailers. Check the address, currency and report date. **Local CSV** accepts a [station file](src/static/stations.csv) from any country. **Averages** moves the map to an area and leaves your point alone. See [coverage and price sources](FAQ.md#why-do-fuel-price-options-vary-by-country).
+
 ## Connect over Wi-Fi
 
-Keep the computer and phone on the same local network. On macOS, allow local network access for Loca-Port or the app launching it. If the phone already appears under **Wi-Fi**, skip setup.
+On iOS 16 or later, [enable Developer Mode](#enable-developer-mode-on-iphone) before simulating over Wi-Fi. Seeing a phone in the list only confirms discovery. [Apple’s instructions](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) cover the restart and confirmation.
+
+Keep the computer and phone on the same local network. On macOS, allow local network access for LocaPort or the app launching it. If the phone already appears under **Wi-Fi**, skip Wi-Fi setup.
 
 1. Disconnect any active location session. Plug the unlocked iPhone into a trusted computer and select **Refresh → USB**.
 2. Before clicking **Connect Device**, click **Set up Wi-Fi** and confirm. This enables wireless connections on the phone and requests developer pairing on iOS 17 and newer.
@@ -62,11 +104,19 @@ Use `--no-browser` after `src/main.py` to open the page yourself or `--port 5432
 
 ## Network use
 
-The server listens on this computer's loopback interface. The browser loads scripts, styles and map tiles from external providers. Place searches and routing may send queries or coordinates to those services. Fuel Mode requests prices when used. Device setup may download developer images.
+**To review a location before sharing it**, open **Settings** and turn off **Search the map location automatically**. By default, opening Fuel prices searches your pin or the centre of a close-up map. With automatic search off, the location stays prefilled until you submit it. This setting covers fuel searches. Map tiles, device discovery and the list of supported markets still use the network.
+
+Use LocaPort on a trusted computer. Other local programs can use its loopback API. Pairing records and developer images can remain on the computer after Exit. Developer image setup may download files from GitHub and send hardware identifiers to Apple's signing service over HTTPS. See the [security and privacy review](docs/security-privacy.md) for details and remaining risks.
+
+The server listens on this computer's loopback interface. Scripts and styles ship with the app. The selected tile provider receives requests for the area you view. Address searches and **View area on map** send the submitted query to OpenStreetMap Nominatim. **Follow walking paths online** sends route segments to routing.openstreetmap.de. Routes and bookmarks are parsed in your tab. Station CSVs are processed by the local app and kept in the tab until reload. Device setup may download developer images.
+
+Opening **Fuel prices** checks [Pumperly](https://geiserx.github.io/Pumperly/reference/api/) for reporting countries and uses your selected point when available. Pumperly searches send a rounded geographic box and grade. In the US and Canada, LocaPort reuses the address from your map search when available. Otherwise it sends the point rounded to three decimal places to OpenStreetMap Nominatim to identify the city. Nominatim also receives submitted ZIP codes and place names. [Gasdip](https://gasdip.com/) receives the city, grade and preferred currency for available listings, plus the state for US listings. LocaPort checks nearby borders and distances locally. Additional city listings use [gasprices.fyi](https://gasprices.fyi/sources/), [Sentinelle Auto](https://groupesentinelle.ca/auto/en/method/) and [GasMap Japan](https://gasmap.jp/about). These providers receive the place name or area identifier and may receive the requested grade. LocaPort requests the latest available rates for each station search from [fxRatesAPI](https://fxratesapi.com/) with [Frankfurter](https://frankfurter.dev/) as a fallback. Currency requests include no location data.
+
+[Pilot Flying J](https://pilotcompany.com/fuel-prices), [Régie de l’énergie du Québec via Jauge](https://prixessence.virkespriser.org/methode/), [Highway GS](https://highwaygs.jp/search/), [Club Gas Prices](https://github.com/coatless-data/club-gas-prices), [Project Zero Three](https://projectzerothree.info/) and [UK Fuel Finder via Cheap Fuel Near Me](https://cheapfuelnearme.uk/api/) provide station snapshots. If you configure optional [HERE Fuel Prices access](FAQ.md#can-i-connect-an-additional-price-provider), HERE receives search coordinates, radius and grade. Optional [FuelWatch Ireland](https://data.fuelwatch.ie/) access sends a bounding box and grade when the Republic of Ireland is included. The **Averages** tab uses [OpenVan.camp](https://openvan.camp/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). None of the fuel providers receives phone identifiers.
 
 ## Development and license
 
 - [Install the commit hooks and run the tests](docs/development.md)
 - [Build desktop packages and prepare a release](docs/releases.md)
 
-Modified 2026-12-27 under the [GNU GPLv3](LICENSE). Based on GeoPort by davesc63 and contributors. You may redistribute and modify this software under the license. It comes without warranty.
+Modified 2026-12-28 under the [GNU GPLv3](LICENSE). Based on GeoPort by davesc63 and contributors. You may redistribute and modify this software under the license. It comes without warranty.

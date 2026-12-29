@@ -1,4 +1,19 @@
-# Loca-Port changes
+# LocaPort changes
+
+## v1.1.0
+
+- Read GPX and KML files locally without creating a browser document from imported markup. Saved names and notes display as plain text.
+- Updated the map controls, added automatic light and dark themes and made distance and speed units configurable.
+- Added Developer Mode instructions to Help and the USB and Wi-Fi connection prompts, including steps for a missing switch.
+- Secured Apple developer image signing requests and limited device error details. USB discovery waits for an explicit action before requesting pairing. Commands from a replaced browser session are rejected.
+- Added an option to review map locations before automatic fuel searches. Limited provider downloads and improved station matching performance for large searches.
+- Added local fuel currency and pump units, saved defaults and temporary overrides. Foreign stations show both the comparison price and their local price.
+- Added automatic Schengen and Irish land border searches and a country override near other supported borders. Expanded international city listings and added optional FuelWatch Ireland access.
+- Map and station searches share a ZIP code or postcode prompt. Stations detects the country automatically and starts from your pin, a close map view or a blank field.
+- Added US, Canadian and Japanese city listings and on-demand exchange rates with source times. Stale and undated prices are identified.
+- Map startup is independent of fuel controls. Tile failures trigger an OpenStreetMap fallback.
+- Fuel searches combine station sources and matching local reports. The radius defaults to 60 miles, accepts miles or kilometres and resets with one click. The cheapest price for the chosen grade appears first.
+- Added prices from Pilot Flying J, Québec’s Régie de l’énergie and Japan’s Highway GS. Coverage varies by location and fuel grade.
 
 ## v1.0.0
 

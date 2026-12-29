@@ -1,12 +1,14 @@
 """Offline checks for the local UI and device routes. No phone required."""
 
+import logging
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from flask import render_template
 
-from src import devices, main
+from src import devices, fuel, main
+from tools.package import VERSION
 
 
 def resource(**attributes):
@@ -45,7 +47,11 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('id="connect"', response.text)
         self.assertIn('id="map"', response.text)
-        self.assertIn(f"Loca-Port {main.APP_VERSION_NUMBER}", response.text)
+        self.assertIn(f"LocaPort {VERSION}", response.text)
+        self.assertIn(f"About · v{VERSION}", response.text)
+        self.assertEqual(
+            main.stations.USER_AGENT.split()[0], f"LocaPort/{VERSION}"
+        )
 
     def test_fuel_prices_load_on_demand(self):
         sample = {
@@ -54,15 +60,20 @@ class SmokeTests(unittest.TestCase):
             ]
         }
         with (
-            patch.object(main, "api_data", None),
-            patch.object(main.requests, "get") as get,
+            patch.object(
+                fuel,
+                "stations",
+                fuel.Feed(fuel.AUSTRALIA, fuel.australian, 600),
+            ),
+            patch.object(fuel, "fetch") as get,
         ):
-            get.return_value.json.return_value = sample
+            get.return_value = sample
             self.assertEqual(self.client.get("/api/fuel_types").json, ["E10"])
             self.assertEqual(
                 self.client.get("/api/data/E10").json["price"], 150
             )
-            get.assert_called_once_with(main.api_url, timeout=5)
+            self.assertIn("All", self.client.get("/api/fuel/stations").json)
+            get.assert_called_once_with(fuel.AUSTRALIA, timeout=8, text=False)
 
     def test_templates_ignore_remote_messages(self):
         with main.app.test_request_context("/"):
@@ -76,10 +87,13 @@ class SmokeTests(unittest.TestCase):
                         error_message="Local error",
                     )
                     self.assertNotIn("REMOTE_TEST", html)
-                    self.assertIn("<title>Loca-Port</title>", html)
+                    self.assertIn("<title>LocaPort</title>", html)
+                    self.assertIn("<h1>LocaPort</h1>", html)
+                    self.assertIn("About LocaPort", html)
+                    self.assertIn("Exit LocaPort?", html)
                     self.assertIn("/static/locaport.js", html)
                     self.assertIn("/credits", html)
-                    self.assertIn(f"Loca-Port {main.APP_VERSION_NUMBER}", html)
+                    self.assertIn(f"LocaPort {main.APP_VERSION_NUMBER}", html)
                     self.assertIn("GeoPort by davesc63 and contributors", html)
                     self.assertIn("geoport-desktop/tree/v5.4.0/src", html)
                     self.assertIn("geoport-desktop/blob/v5.4.0/LICENSE", html)
@@ -91,12 +105,23 @@ class SmokeTests(unittest.TestCase):
         for path, text in [
             ("/credits", "davesc63"),
             ("/license", "GNU GENERAL PUBLIC LICENSE"),
-            ("/faq", "Loca-Port"),
+            ("/faq", "LocaPort"),
             ("/static/locaport.js", "updateControls"),
         ]:
             with self.client.get(path) as response:
                 self.assertEqual(200, response.status_code)
                 self.assertIn(text, response.text)
+
+    def test_help_renders_links_without_embedded_html_or_images(self):
+        guide = self.client.get("/faq")
+        self.assertEqual("text/html", guide.mimetype)
+        self.assertIn('id="enable-developer-mode-on-iphone"', guide.text)
+        self.assertIn('href="https://developer.apple.com/', guide.text)
+        markdown = "<script>alert(1)</script>\n\n![image](https://test/img)"
+        with patch.object(type(main.ROOT), "read_text", return_value=markdown):
+            html = self.client.get("/faq").text
+        self.assertNotIn("<script>alert(1)", html)
+        self.assertNotIn("<img", html)
 
     def test_invalid_coordinates(self):
         for lat, lng in [(91, 0), (0, -181), (True, 0), ("nan", 0), (0, None)]:
@@ -251,10 +276,65 @@ class PhoneTests(unittest.TestCase):
 
     def test_service_unavailable(self):
         self.simulator.__aenter__.side_effect = RuntimeError(
-            "Failed to open DVT"
+            "Failed to open DVT for private-device at /private/pairing"
         )
-        self.assertEqual(self.connect().json, {"error": "Failed to open DVT"})
+        with self.assertLogs("LocaPort", level="WARNING") as messages:
+            response = self.connect()
+        self.assertEqual(503, response.status_code)
+        self.assertIn("Device unavailable", response.json["error"])
+        self.assertIn("RuntimeError", str(messages.output))
+        for detail in ("private-device", "/private/pairing"):
+            self.assertNotIn(detail, str(messages.output) + response.text)
         self.rsd.__aexit__.assert_awaited_once()
+
+    def test_old_tab_cannot_control_replacement_session(self):
+        first = self.connect().headers[main.SESSION_HEADER]
+        second = self.connect().headers[main.SESSION_HEADER]
+        self.assertNotEqual(first, second)
+        point = {"lat": 0, "lng": -10}
+        for path in (
+            "/set_location",
+            "/stop_location",
+            "/stop_tunnel",
+            "/exit",
+        ):
+            result = self.client.post(
+                path, headers={main.SESSION_HEADER: first}, json=point
+            )
+            self.assertEqual(409, result.status_code)
+            self.assertTrue(result.json["session_changed"])
+        self.simulator.set.assert_not_awaited()
+        self.simulator.clear.assert_not_awaited()
+        result = self.client.post(
+            "/set_location", headers={main.SESSION_HEADER: second}, json=point
+        )
+        self.assertEqual(200, result.status_code)
+        self.simulator.set.assert_awaited_once_with(0, -10)
+
+    def test_discovery_never_requests_pairing(self):
+        self.phone.udid = None
+        found = self.client.get("/list_devices").json
+        self.assertEqual(found["test"]["USB"][0]["Identifier"], "test")
+        self.assertIs(self.mux.call_args.kwargs["autopair"], False)
+        self.phone.udid = "test"
+        self.connect()
+        self.assertIs(self.mux.call_args.kwargs["autopair"], True)
+
+    def test_mismatched_tunnel_never_mounts_an_image(self):
+        self.rsd.udid = "other"
+        for transport in ("USB", "Remote", "Bonjour", "Network"):
+            result = self.connect(transport)
+            self.assertEqual(503, result.status_code)
+            self.assertIn("Device changed", result.json["error"])
+        self.image.auto_install_ddi.assert_not_awaited()
+        self.dvt.assert_not_called()
+
+    def test_stop_forgets_legacy_point(self):
+        self.connect()
+        self.client.post("/update_location", json={"lat": 0, "lng": 0})
+        self.client.post("/stop_location")
+        self.assertEqual(400, self.client.post("/set_location").status_code)
+        self.simulator.set.assert_not_awaited()
 
     def test_ios_27_wifi_uses_selected_connection(self):
         self.assertTrue(self.connect("Network").json["connected"])
@@ -435,9 +515,42 @@ class PhoneTests(unittest.TestCase):
         self.wifi.assert_called_once_with(serial="test", remotepairing=True)
         self.mux.assert_not_called()
 
-    def test_blocked_discovery_explains_permission(self):
+    def test_bonjour_log_keeps_the_error_without_guessing_permissions(self):
+        record = logging.LogRecord(
+            "pymobiledevice3.bonjour",
+            logging.WARNING,
+            __file__,
+            1,
+            "bonjour discovery is blocked: %s. %s",
+            (OSError("No route to host"), "Allow Local Network access."),
+            None,
+        )
+        self.assertTrue(main.bonjour_diagnostic(record))
+        self.assertIn("No route to host", record.getMessage())
+        self.assertNotIn("Local Network", record.getMessage())
+
+    def test_unreachable_wifi_is_not_a_permission_denial(self):
         self.list_devices.return_value = []
-        self.multicast.return_value = (1, [OSError()])
+        for errors in ([OSError()], [OSError(), PermissionError()]):
+            self.multicast.return_value = (len(errors), errors)
+            response = self.client.get("/list_devices")
+            self.assertEqual(200, response.status_code)
+            self.assertEqual({}, response.json)
+
+    def test_unlock_before_permission_and_recover(self):
+        self.multicast.return_value = (1, [PermissionError()])
+        for transport in ("USB", "Network"):
+            self.list_devices.return_value[0].connection_type = transport
+            self.mux.side_effect = main.PasswordRequiredError()
+            self.assertEqual({}, self.client.get("/list_devices").json)
+            self.assertIn("Unlock", self.connect(transport).json["error"])
+            self.mux.side_effect = None
+            self.assertIn("test", self.client.get("/list_devices").json)
+        self.multicast.assert_not_awaited()
+
+    def test_explicit_wifi_access_denial_explains_permission(self):
+        self.list_devices.return_value = []
+        self.multicast.return_value = (1, [PermissionError()])
         with patch.object(devices.sys, "platform", "darwin"):
             self.assertIn(
                 "Local Network", self.client.get("/list_devices").json["error"]
@@ -445,7 +558,11 @@ class PhoneTests(unittest.TestCase):
 
     def test_developer_mode_required(self):
         self.phone.get_developer_mode_status.return_value = False
-        self.assertTrue(self.connect().json["developer_mode_required"])
+        for transport in ("USB", "Network"):
+            with self.subTest(transport=transport):
+                result = self.connect(transport)
+                self.assertEqual(result.status_code, 409)
+                self.assertTrue(result.json["developer_mode_required"])
         self.tunnel.assert_not_called()
 
     def test_set_failure_is_returned_and_closes_session(self):
@@ -454,7 +571,7 @@ class PhoneTests(unittest.TestCase):
         self.simulator.set.side_effect = RuntimeError("Phone disconnected")
         result = self.client.post("/set_location", json={"lat": 1, "lng": 2})
         self.assertEqual(503, result.status_code)
-        self.assertIn("Phone disconnected", result.json["error"])
+        self.assertIn("Device unavailable", result.json["error"])
         self.rsd.__aexit__.assert_awaited_once()
 
     def test_earlier_ios_wifi_and_disconnect(self):

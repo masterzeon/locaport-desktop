@@ -1,107 +1,270 @@
-"""Loca-Port, modified 2026-12-27 under GPLv3. See NOTICE.md."""
+"""LocaPort, modified 2026-12-28 under GPLv3. See NOTICE.md."""
 
 import argparse
 import atexit
+import csv
 import locale
 import logging
-import sys
+import re
 import threading
 import webbrowser
-from pathlib import Path
 
 import pycountry
 import requests
 from flask import Flask, jsonify, render_template, request, send_file
+from markdown_it import MarkdownIt
 from pymobiledevice3.exceptions import (
     DeveloperModeIsNotEnabledError,
     DeviceHasPasscodeSetError,
+    PairingDialogResponsePendingError,
+    PasscodeRequiredError,
+    PasswordRequiredError,
 )
 from werkzeug.exceptions import BadRequest
 from werkzeug.serving import make_server
 
 if __package__:
-    from .devices import DeviceSession, SessionError
+    from . import fuel, fuel_money, station_search, stations
+    from .app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from .devices import DeviceSession, SessionChanged, SessionError
 else:
-    from devices import DeviceSession, SessionError
+    import fuel
+    import fuel_money
+    import station_search
+    import stations
+    from app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from devices import DeviceSession, SessionChanged, SessionError
 
-APP_DIR = Path(__file__).resolve().parent
-ROOT = APP_DIR if getattr(sys, "frozen", False) else APP_DIR.parent
-APP_VERSION_NUMBER = (ROOT / "CURRENT_VERSION").read_text().splitlines()[0]
 app = Flask(__name__, root_path=str(APP_DIR))
-logger = logging.getLogger("Loca-Port")
+app.config.update(
+    TRUSTED_HOSTS=["localhost", "127.0.0.1"], MAX_CONTENT_LENGTH=16 * 1024
+)
+logger = logging.getLogger("LocaPort")
 devices = DeviceSession()
 atexit.register(devices.shutdown)
 server = None
 location = None
-api_url = "https://projectzerothree.info/api.php?format=json"
-api_data = None
+SESSION_HEADER = "X-LocaPort-Session"
+
+
+@app.before_request
+def local_requests_only():
+    # Keep local CLI clients working. Browser requests for device operations
+    # must originate from this server, including its port.
+    if request.endpoint in (
+        "index",
+        "static",
+        "credits",
+        "faq",
+        "license_text",
+    ):
+        return None
+    origin = request.headers.get("Origin")
+    source = request.headers.get("Sec-Fetch-Site")
+    if (
+        (origin is not None and origin != request.host_url.rstrip("/"))
+        or (source is not None and source != "same-origin")
+        or (
+            request.referrer
+            and not request.referrer.startswith(request.host_url)
+        )
+    ):
+        return jsonify(error="Use the local LocaPort page."), 403
+    return None
+
+
+@app.after_request
+def browser_policy(response):
+    response.headers.update(
+        {
+            "Content-Security-Policy": (
+                "default-src 'none'; script-src 'self'; style-src 'self'; "
+                "img-src 'self' data: https://tile.openstreetmap.org "
+                "https://tiles.stadiamaps.com "
+                "https://*.tile.openstreetmap.fr "
+                "https://tileserver.memomaps.de "
+                "https://server.arcgisonline.com; "
+                "connect-src 'self' https://nominatim.openstreetmap.org "
+                "https://routing.openstreetmap.de; "
+                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            ),
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Cache-Control": "no-store",
+        }
+    )
+    return response
+
+
+def selected_device():
+    data = request.get_json()
+    serial = data.get("udid") if isinstance(data, dict) else None
+    if not isinstance(serial, str) or not re.fullmatch(
+        r"[a-zA-Z0-9_-]{1,128}", serial
+    ):
+        raise BadRequest("Select a device and try again.")
+    return serial, data.get("connType")
 
 
 def get_user_country():
     language = locale.getlocale()[0] or ""
-    country = pycountry.countries.get(alpha_2=language.split("_")[-1].upper())
-    return country.name if country else ""
+    return pycountry.countries.get(alpha_2=language.split("_")[-1].upper())
 
 
-def fetch_api_data(api_url):
-    global api_data
+@app.get("/api/fuel/prices")
+def fuel_prices():
+    return jsonify(fuel.world.get())
+
+
+@app.get("/api/fuel/stations")
+def fuel_stations():
+    return jsonify(fuel.stations.get())
+
+
+@app.get("/api/fuel/rates")
+def fuel_rates():
+    return jsonify(fuel_money.exchange.get())
+
+
+@app.get("/api/fuel/markets")
+def station_markets():
+    return jsonify(stations.catalog() | {"currencies": fuel_money.CURRENCIES})
+
+
+@app.get("/api/fuel/clubs/<country>")
+def club_stations(country):
+    if country not in stations.CLUB_COUNTRIES:
+        raise BadRequest("Unknown market.")
+    return jsonify(stations.clubs.get().get(country, []))
+
+
+@app.get("/api/fuel/australia")
+def australian_stations():
+    return jsonify(stations.australian_reports(fuel.stations.get()))
+
+
+def station_radius(data):
+    radius = data.get("radiusKm", stations.RADIUS_KM)
+    if type(radius) not in (int, float) or not (
+        0 < radius <= stations.MAX_RADIUS_KM
+    ):
+        raise BadRequest("Choose a valid search radius.")
+    return radius
+
+
+def valid_market(code):
+    return (
+        isinstance(code, str)
+        and re.fullmatch("[A-Z]{2}", code) is not None
+        and pycountry.countries.get(alpha_2=code) is not None
+    )
+
+
+@app.post("/api/fuel/us")
+@app.post("/api/fuel/search")
+def search_station_prices():
+    data = request.get_json()
+    lat, lng = coordinates(data)
+    country = "US" if request.path == "/api/fuel/us" else data.get("country")
+    grade = data.get("grade")
+    border_mode = data.get("borderMode", "auto")
+    if border_mode not in ("auto", "include", "exclude"):
+        raise BadRequest("Choose a valid cross-border setting.")
+    if (
+        not valid_market(country)
+        or not isinstance(grade, str)
+        or grade not in stations.grades_for(country)
+    ):
+        raise BadRequest("Choose a country and fuel grade.")
     try:
-        api_data = requests.get(api_url, timeout=5).json()
-        return api_data
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error: {e}")
-        logger.error(
-            "API is unreachable or there was an error during the request"
+        result = station_search.search(
+            country,
+            grade,
+            lat,
+            lng,
+            data.get("city"),
+            data.get("state"),
+            station_radius(data),
+            border_mode,
         )
-        logger.error("Sorry - Fuel data is not available")
+        # Comparisons and display overrides use the very same quote.
+        if data.get("includeRates") is True and result.get("fx") is None:
+            result["fx"] = fuel_money.exchange.get()
+        return jsonify(result)
+    except (TypeError, ValueError):
+        raise BadRequest("Choose a valid city and region.") from None
+
+
+@app.post("/api/fuel/nearby")
+def nearby_stations():
+    data = request.get_json()
+    lat, lng = coordinates(data)
+    country, grade = data.get("country"), data.get("grade")
+    if (
+        not valid_market(country)
+        or not isinstance(grade, str)
+        or grade not in stations.LIQUIDS
+    ):
+        raise BadRequest("Choose a country and fuel grade.")
+    try:
+        return jsonify(
+            stations.nearby(country, grade, lat, lng, station_radius(data))
+        )
+    except (requests.RequestException, *stations.BAD_ROW):
+        return jsonify(error="Station search unavailable. Try again."), 502
+
+
+@app.post("/api/fuel/import")
+def import_stations():
+    # This one local-only, read-only operation accepts larger bodies.
+    if request.mimetype != "text/csv":
+        raise BadRequest("Choose a CSV file.")
+    request.max_content_length = 4 * 1024 * 1024
+    try:
+        rows = stations.station_csv(request.get_data().decode("utf-8-sig"))
+    except (csv.Error, UnicodeError):
+        rows = {}
+    if not rows:
+        return jsonify(error="No valid station records in this CSV."), 400
+    return jsonify(
+        {
+            code: {
+                "name": stations.country_name(code),
+                "code": code,
+                "rows": items,
+                "providers": ["file"],
+            }
+            for code, items in rows.items()
+        }
+    )
+
+
+# Keep older clients using the Australian station endpoints working.
+def station_prices():
+    regions = fuel.stations.get()
+    if not regions:
         return None
+    region = request.args.get("region", "All")
+    return regions.get(region, {}).get("prices", {})
 
 
-@app.route("/api/data/<fuel_type>")
+@app.get("/api/data/<fuel_type>")
 def get_fuel_type_data(fuel_type):
-    selected_fuel_region = request.args.get("region", "All")
-
-    if api_data is None and fetch_api_data(api_url) is None:
-        logger.error("API Data is none, Fuel data is not available")
-        return jsonify({}), 500
-
-    all_region_data = next(
-        (
-            region["prices"]
-            for region in api_data["regions"]
-            if region["region"] == selected_fuel_region
-        ),
-        [],
-    )
-
-    selected_data = next(
-        (entry for entry in all_region_data if entry["type"] == fuel_type),
-        None,
-    )
-
-    return jsonify(selected_data)
+    prices = station_prices()
+    if prices is None:
+        return jsonify({}), 503
+    return jsonify(prices.get(fuel_type))
 
 
-@app.route("/api/fuel_types")
+@app.get("/api/fuel_types")
 def get_fuel_types():
-    selected_fuel_region = request.args.get("region", "All")
-
-    if api_data is None and fetch_api_data(api_url) is None:
-        logger.error("API Data is none, sorry - Fuel data is not available")
-        return jsonify({}), 500
-
-    all_region_data = next(
-        (
-            region["prices"]
-            for region in api_data["regions"]
-            if region["region"] == selected_fuel_region
-        ),
-        [],
-    )
-
-    fuel_types = {entry["type"] for entry in all_region_data}
-
-    return jsonify(list(fuel_types))
+    prices = station_prices()
+    if prices is None:
+        return jsonify({}), 503
+    return jsonify(sorted(prices))
 
 
 def coordinates(data):
@@ -125,19 +288,40 @@ def bad_request(error):
 
 
 def device_call(operation, *args, timeout=30):
+    session = request.headers.get(SESSION_HEADER)
     try:
-        return devices.call(operation, *args, timeout=timeout)
-    except DeveloperModeIsNotEnabledError:
+        return devices.call(operation, *args, timeout=timeout, session=session)
+    except (SessionError, DeveloperModeIsNotEnabledError):
         raise
+    except (
+        PasscodeRequiredError,
+        PasswordRequiredError,
+        PairingDialogResponsePendingError,
+    ):
+        raise SessionError(
+            "Unlock your iPhone, accept any trust prompt and try again."
+        ) from None
     except DeviceHasPasscodeSetError:
         raise SessionError(
-            "Enable Developer Mode in Settings → Privacy & Security."
+            "Your passcode blocks the USB request. Keep your passcode on. "
+            "Open LocaPort Help for the steps to follow on your iPhone."
         ) from None
     except Exception as exc:
+        # Driver errors can include IDs, pairing paths and service URLs.
         logger.warning(
-            "Device operation %s failed: %s", operation.__name__, exc
+            "Device operation %s failed (%s)",
+            operation.__name__,
+            type(exc).__name__,
         )
-        raise SessionError(str(exc) or type(exc).__name__) from exc
+        raise SessionError(
+            "Device unavailable. Unlock the phone, check the connection "
+            "and retry."
+        ) from None
+
+
+@app.errorhandler(SessionChanged)
+def stale_session(error):
+    return jsonify(error=str(error), session_changed=True), 409
 
 
 @app.errorhandler(SessionError)
@@ -152,41 +336,33 @@ def py_list_devices():
 
 @app.post("/setup_wifi")
 def setup_wifi():
-    data = request.get_json()
-    if (
-        not isinstance(data, dict)
-        or data.get("connType") != "USB"
-        or not isinstance(data.get("udid"), str)
-        or not data["udid"].strip()
-    ):
+    serial, transport = selected_device()
+    if transport != "USB":
         raise BadRequest("Select a USB device to set up Wi-Fi.")
-    return jsonify(device_call(devices.setup_wifi, data["udid"], timeout=60))
+    return jsonify(device_call(devices.setup_wifi, serial, timeout=60))
 
 
 @app.post("/enable_developer_mode")
 def enable_developer_mode_route():
-    device_call(
-        devices.enable_developer_mode,
-        request.get_json().get("udid"),
-        timeout=120,
-    )
+    serial, _ = selected_device()
+    device_call(devices.enable_developer_mode, serial, timeout=120)
     return jsonify(success=True)
 
 
 @app.post("/connect_device")
 def connect_device():
     global location
+    serial, transport = selected_device()
+    if transport not in ("USB", "Network", "Bonjour", "Remote", "Manual"):
+        raise BadRequest("Select a valid USB or Wi-Fi connection.")
     location = None
-    data = request.get_json()
     try:
-        return jsonify(
-            device_call(
-                devices.connect,
-                data.get("udid"),
-                data.get("connType"),
-                timeout=120,
-            )
-        )
+        result = device_call(devices.connect, serial, transport, timeout=120)
+        session = result.pop("session", None)
+        response = jsonify(result)
+        if session:
+            response.headers[SESSION_HEADER] = session
+        return response
     except DeveloperModeIsNotEnabledError:
         return jsonify(developer_mode_required=True), 409
 
@@ -202,8 +378,12 @@ def update_location():
 def set_location():
     # New clients submit the point atomically. Keep the old two-request API
     # working for clients that call /update_location first.
-    data = request.get_json() if request.is_json else {}
-    point = coordinates(data) if data else location
+    if request.is_json:
+        point = coordinates(request.get_json())
+    elif request.get_data():
+        raise BadRequest("Send the coordinates as JSON.")
+    else:
+        point = location
     if point is None:
         raise BadRequest(
             "Choose a point on the map or enter coordinates first."
@@ -214,15 +394,17 @@ def set_location():
 
 @app.post("/stop_location")
 def stop_location():
+    global location
     device_call(devices.clear)
+    location = None
     return "Location cleared successfully"
 
 
 @app.post("/stop_tunnel")
 def stop_tunnel_thread():
     global location
-    location = None
     device_call(devices.disconnect)
+    location = None
     return jsonify("Tunnel stopped")
 
 
@@ -246,23 +428,47 @@ def credits():
 
 @app.get("/faq")
 def faq():
-    return send_file(ROOT / "FAQ.md", mimetype="text/plain")
+    # Render only the bundled guide. Links work in the installed app
+    # without loading remote images or accepting embedded HTML.
+    md = MarkdownIt("commonmark", {"html": False}).disable("image")
+    tokens = md.parse((ROOT / "FAQ.md").read_text(encoding="utf-8"))
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open":
+            title = tokens[i + 1].content.lower()
+            slug = re.sub(r"[^a-z0-9 -]", "", title).replace(" ", "-")
+            token.attrSet("id", slug)
+    guide = md.renderer.render(tokens, md.options, {})
+    return render_template("faq.html", guide=guide)
 
 
 @app.get("/")
 def index():
+    country = get_user_country()
     return render_template(
         "map.html",
-        user_locale=get_user_country(),
+        country_code=country.alpha_2 if country else "",
         app_version_num=APP_VERSION_NUMBER,
-        app_version_type="fuel",
     )
+
+
+def bonjour_diagnostic(record):
+    # The library appends macOS permission advice even for "no route to
+    # host". Keep the actual network error. DeviceSession evaluates access
+    # denials separately after checking the USB and Wi-Fi results together.
+    if (
+        str(record.msg).startswith("bonjour discovery is blocked:")
+        and isinstance(record.args, tuple)
+        and record.args
+    ):
+        record.msg = "Bonjour could not send a discovery query (%s)."
+        record.args = (record.args[0],)
+    return True
 
 
 def main():
     global server
     parser = argparse.ArgumentParser(
-        description="Loca-Port desktop location simulator"
+        description="LocaPort desktop location simulator"
     )
     parser.add_argument(
         "--no-browser", action="store_true", help="Skip opening the browser"
@@ -274,10 +480,16 @@ def main():
     )
     args = parser.parse_args()
     devices.host, devices.identifier = args.wifihost, args.udid
-    logging.basicConfig(level=logging.INFO)
+    # Access logs and device libraries may log request URLs, local paths,
+    # network addresses and pairing identifiers even during discovery.
+    logging.basicConfig(level=logging.WARNING)
+    logger.setLevel(logging.INFO)
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    logging.getLogger("pymobiledevice3").setLevel(logging.CRITICAL)
+    logging.getLogger("pymobiledevice3.bonjour").addFilter(bonjour_diagnostic)
     with make_server("127.0.0.1", args.port, app, threaded=True) as server:
         url = f"http://127.0.0.1:{server.server_port}"
-        logger.info("Loca-Port is running at %s", url)
+        logger.info("LocaPort is running at %s", url)
         if not args.no_browser:
             webbrowser.open(url)
         try:
