@@ -1,5 +1,6 @@
 """Exercise native controls on a desktop or a Linux virtual display."""
 
+import gc
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -18,6 +19,9 @@ class NativeDesktopTests(unittest.TestCase):
         self.exercise(web_exit=True)
 
     def exercise(self, *, web_exit):
+        # Cleanups run in reverse order. Collect Tk cycles on the main thread
+        # after the patches release their references, before the next worker.
+        self.addCleanup(gc.collect)
         server = self.enterContext(
             make_server("127.0.0.1", 0, main.app, threaded=True)
         )
@@ -64,7 +68,9 @@ class NativeDesktopTests(unittest.TestCase):
             errors.append(exception)
             window.root.quit()
 
-        window.root.report_callback_exception = failed
+        self.enterContext(
+            patch.object(window.root, "report_callback_exception", failed)
+        )
         window.root.after(100, exercise_buttons)
         window.root.after(15000, self.fail, "Desktop shutdown timed out")
         desktop.run_server(server, devices.shutdown, launch_browser=False)
