@@ -8,6 +8,7 @@ const path = require('node:path');
 function controls(fetch) {
     const elements = {};
     const document = {
+        documentElement: {hasAttribute: () => false},
         addEventListener() {},
         getElementById(id) {
             return elements[id] ??= {value: '', style: {}, classList: {toggle() {}}};
@@ -18,6 +19,11 @@ function controls(fetch) {
     app.get('device').value = JSON.stringify({Identifier: 'test', ConnectionType: 'USB'});
     return app;
 }
+
+test('embedded requests preserve backend error status for non-JSON errors', async () => {
+    const app = controls(() => new Response('Too large', {headers: {'X-LocaPort-Status': '413'}}));
+    await assert.rejects(app.requestDevice('/set_location', {}), /Device request failed/);
+});
 
 test('a missing tunnel never enables the buttons, even after choosing a point', async () => {
     const app = controls(() => Response.json({rsd_data: null}));
@@ -102,8 +108,9 @@ test('only device commands carry the current session and a stale tab stops', asy
         calls.push([path, session]);
         if (path === '/connect_device') return Response.json({connected: true},
             {headers: {'X-LocaPort-Session': 'first'}});
-        if (path === '/set_location') return Response.json({session_changed: true, error: 'Session changed'},
-            {status: 409});
+        if (path === '/set_location') return Response.json({
+            session_changed: true, error: 'The device session changed. Refresh and reconnect.'
+        }, {status: 409});
         return Response.json({});
     });
     await app.connectDevice();
@@ -113,6 +120,8 @@ test('only device commands carry the current session and a stale tab stops', asy
     await app.setLocation();
     assert.deepEqual(calls, [['/connect_device', undefined], ['/api/fuel/search', undefined],
         ['/set_location', 'first']]);
+    assert.equal(app.get('device-status').textContent,
+        'Simulation failed. The device session changed. Refresh and reconnect.');
     assert.equal(app.get('set-location').disabled, true);
     assert.equal(app.get('connection-state').textContent, 'Disconnected');
 });

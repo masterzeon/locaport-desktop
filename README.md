@@ -1,8 +1,20 @@
 # LocaPort
 
-LocaPort is a free, open-source desktop app for testing location changes on an iPhone. Connect over USB or Wi-Fi, choose a point or play a route, and check the result in Maps. The controls open in your browser on the same computer.
+LocaPort is a free, open-source desktop app for testing location changes on an iPhone. Connect over USB or Wi-Fi, choose a point or play a route, and check the result in Maps. The development build opens the map and controls in one desktop window.
 
 This independent fork of GeoPort runs without an account, activation server or subscription. See [credits and changes](NOTICE.md) for the original authors and source.
+
+## Privacy since the GeoPort fork
+
+**No LocaPort release sends device telemetry to GeoPort.** Starting with v1.0.0, we removed the [original connection report](https://github.com/GeoPortApp/geoport-desktop/blob/16f33211afa070c7c07729519cd0b8d8488b384c/src/templates/map.html#L1892-L1915), which included the phone's identifier, name, iOS version and connection details. We also removed GeoPort's remote update checks and broadcast messages. LocaPort reads your computer's region setting locally without an IP geolocation lookup.
+
+| Version | Additional protections |
+| --- | --- |
+| v1.1.0 | Bundled interface scripts and styles locally, reduced device details in logs and errors, and deferred USB pairing until you take action. Apple developer image signing uses verified HTTPS. |
+| v1.1.1 | Added a desktop **Quit LocaPort** control so you can stop the local server and disconnect the phone even after closing the browser tab. |
+| v1.1.2 · in development | The embedded window removes the local web server and restricts the renderer's online requests to map, address and route providers. Computer location is opt-in. Opening Fuel prices searches near that pin by default. |
+
+**What still goes online?** Map providers see your IP address and the area you view. Online search, routing and fuel services receive the details needed for those features. Apple may receive device identifiers during developer image setup. In v1.1.0 and later, turn off **Settings → Search the map location automatically** to review each fuel search first. See [network use](#network-use) and the [security and privacy review](docs/security-privacy.md).
 
 ## Get started
 
@@ -10,23 +22,30 @@ Choose a [published release](https://github.com/masterzeon/locaport-desktop/rele
 
 | Computer | Download | Start LocaPort |
 | --- | --- | --- |
-| Mac with Apple silicon | `arm` DMG | Open the DMG, drag LocaPort to Applications, then open it. |
-| Mac with Intel processor | `x86` DMG | Use the Intel DMG and follow the same steps. |
+| Mac with Apple silicon | `macos-arm64` DMG | Open the DMG, drag LocaPort to Applications, then open it. |
+| Mac with Intel processor | `macos-x64` DMG | Use the Intel DMG and follow the same steps. |
 | Windows x64 | `Windows` EXE | Run the executable. |
 | Ubuntu x64 | `ubuntu` ZIP | Extract the entire ZIP. Run the executable inside the extracted folder and keep `_internal` beside it. |
 
 On macOS you can also download the `arm64` or `x64` app ZIP for your processor. Extract it with Finder and move the app to Applications. Choose one download per computer. See [what changed](CHANGELOG.md).
 
+**For the smallest Mac installation of the v1.1.2 preview, use the DMG.** It carries a compressed copy of the same app. Finder may show a larger file size than the space used on disk. The ZIP works on filesystems without Mac compression.
+
 The Mac builds are ad hoc signed without Apple notarization. The Windows EXE is unsigned. You may see a security warning. Verify the download against the release's `SHA256SUMS.txt` and review the [installation FAQ](FAQ.md#why-does-my-computer-warn-me-about-the-download) before opening it.
 
-LocaPort opens [127.0.0.1:54321](http://127.0.0.1:54321) in your browser. Closing the tab leaves the server running.
+If macOS shows **Data Access Blocked** at launch, leave access to other apps' data off. LocaPort does not need your browser profile or Full Disk Access. See [Mac privacy troubleshooting](FAQ.md#macos-shows-data-access-blocked).
 
-### Desktop controls (development builds)
+### Desktop controls
 
-Look for the blue LocaPort pin in the Dock or taskbar. The status window shows the local address and can be minimized. Where supported, clicking the pin in the menu bar or system tray brings the window back.
+The development version bundles the web interface and its rendering engine. Launch LocaPort to open the map directly. The app uses no local HTTP listener. Online maps and searches still require internet access. The current Mac development package requires macOS 14 or later.
 
-- **Open in Browser** opens the running server again, even if you used a different port. Export routes and bookmarks before closing the tab to keep them.
-- **Quit LocaPort**, closing the status window, and **Exit** on the web page all stop the server and disconnect the device.
+- Minimize the main window to keep the session running. Restore it from the Dock, taskbar or tray icon where available.
+- Export any saved locations or route before closing. **Exit**, **Quit LocaPort** and closing the main window all end the session and disconnect the phone.
+- Help and license documents open inside LocaPort. External links open in your default browser.
+- On first launch, choose **Use my location** and allow Location Services to start at this computer's position. Choose **Start with the world map** to skip the lookup. Change this later in **Settings → Use my location on startup**.
+- Click the target above **+** for a fresh location. This places a pin without moving your iPhone. See [location troubleshooting](FAQ.md#the-target-button-cannot-find-my-location).
+
+Published versions through v1.1.1 still open a browser tab. Use **Exit** in that tab to stop those versions. Version 1.1.1 also has a separate status window.
 
 On Ubuntu, you can add the extracted app to your Applications menu. Run `./LocaPort --install-launcher` from the folder containing the executable. Repeat this after moving the folder. No administrator access is needed.
 
@@ -50,14 +69,16 @@ On Windows or Linux, or if the switch is still missing, see [LocaPort’s USB re
 
 ## Simulate a location
 
-1. In **Point**, enter a ZIP code, postcode, city, address or coordinate pair and press Enter or click the search icon. Check the matched address above the map. You can also enter coordinates such as `40.7128, -74.0060`, double-click the map or select the blue crosshair. The map starts with the whole world in view and no point selected. Clear the point field to return to the world view, or use **Recenter** when no point or route is selected.
+1. In **Point** or the map search bar, enter a place name, ZIP code, postcode, city, address or coordinates such as `40.7128, -74.0060`. Press Enter or click the search icon. For a business, office or landmark, include the city, for example `Starbucks, Seattle, Washington`. If several places match, choose one by address and coordinates. Check the pin before simulating.
 2. Click **Simulate Location** and check Maps on the iPhone. Drag the pin and click **Simulate Location** again to move. While simulating, use the arrow keys outside a text field for small movements.
 3. To follow a route, open **Route → Draw track**, click at least two points and choose **Finish**. Alternatively use **Import file** to load a GPX, KML or GeoJSON track. Choose a speed and click **Play route**. Pausing holds the simulated position.
-4. Click the square **Stop Location** button and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close the local server.
+4. Click the square **Stop Location** button and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close LocaPort.
 
-Use **Save** to name the selected point. **Saved** holds points in the current tab only. Choose **Export GeoJSON** to keep a copy of the saved points and route before reloading or exiting.
+You can also double-click the map or select the blue crosshair. Clear the point field to return to the world view. Use **Map layers → Show pin, route or world** to fit your selection.
 
-Closing the browser tab alone leaves the app running. If the connection drops during simulation, reconnect and click **Stop Location**.
+**Save** suggests the matched place name when available. You can edit it before saving. **Saved** holds points in the current session only. Choose **Export GeoJSON** to keep a copy of the saved points and route before reloading or exiting.
+
+If the connection drops during simulation, reconnect and click **Stop Location**.
 
 ## Units, appearance and fuel prices
 
@@ -71,13 +92,15 @@ Use the **mph** or **km/h** menu beside the LocaPort name to save your default. 
 
 In **Route**, use the dropdown beside **Speed** to override the units for presets or custom speed. With **Custom speed** selected, the dropdown sits beside the number. For example, select **Imperial** and enter `30` for 30 mph. Switching to **Metric** displays 48.28 km/h and preserves the actual speed. Choose **Use default** to follow the header setting again.
 
-Fuel prices default to the currency and pump unit where the search is centred. Open **Settings** to save a different currency, price unit or both in this browser. The two menus beside **Fuel type** override those defaults until you close the dialog. Road units stay independent. See [automatic unit selection](FAQ.md#how-does-auto-choose-units) for examples.
+Fuel prices default to the currency and pump unit where the search is centred. Open **Settings** to save a different currency, price unit or both in LocaPort. The two menus beside **Fuel type** override those defaults until you close the dialog. Road units stay independent. See [automatic unit selection](FAQ.md#how-does-auto-choose-units) for examples.
 
-Use the appearance control beside Help to choose **Auto (system)**, **Light** or **Dark**. Auto follows the browser's color preference, including changes while the page is open. It defaults to light if no preference is available.
+Use the appearance control beside Help to choose **Auto (system)**, **Light** or **Dark**. Auto follows the system color preference, including changes while the app is open. It defaults to light if no preference is available.
 
-**Map layers → Auto** uses Stadia's OSM Bright in light mode and Alidade Dark in dark mode. Choose another layer, such as Satellite, to keep it active when the theme changes. The world view and street view use the same selected layer. Map tiles require an internet connection. If a layer fails to load, LocaPort tries OpenStreetMap. Select **Auto** to retry the original layer. Scroll over a place or pinch to zoom from the world view. Double-click to select a point and zoom in. The **+** button keeps the selected pin in view.
+**OpenStreetMap** is the default map. Choose a different style under **Map layers**. Changing the system or app appearance affects only the controls. The map keeps its own colors at every zoom level. Optional [Stadia Maps styles](https://docs.stadiamaps.com/authentication/) are available if you set a personal `LOCAPORT_STADIA_KEY` before launch. Keep your key private.
 
-Open **Fuel prices → Stations** to compare prices around a selected point. Without a point, LocaPort uses the centre of a closely zoomed map. At wider zooms the field starts empty. Enter a ZIP code, postcode, city, street address or coordinate pair and press Enter.
+Scroll over a place or pinch to zoom from the world view. Double-click to select a point and zoom in. The **+** button keeps the selected pin in view. Map tiles need an internet connection. If a layer fails, LocaPort tries [one alternate provider](FAQ.md#the-map-is-blank).
+
+Open **Fuel prices → Stations** to compare prices around a selected point. Without a point, LocaPort uses the centre of a closely zoomed map. At wider zooms the field starts empty. Search by place name, ZIP code, postcode, city, street address or coordinate pair. Choosing a business here centres the fuel search on that branch and leaves the main pin in place.
 
 1. Check the detected country and choose a fuel grade. If the match is wrong, add the country to the address or enter coordinates. LocaPort combines available station reports automatically.
 2. **Radius** starts at **60 miles (96.56 km)**. Enter a different distance and press Enter. Switching between **mi** and **km** converts the same distance. **Reset** restores 60 miles.
@@ -109,15 +132,17 @@ cd locaport-desktop
 uv run --python 3.12 --with-requirements requirements.txt python src/main.py
 ```
 
-Use `--no-browser` after `src/main.py` to open the page yourself, `--no-desktop` to skip the status window, or `--port 54322` to use a different port. Combine both `--no-*` options for a terminal-only launch. The desktop controls use Python's Tk support. Without Tk or a display, use **Exit** in your browser or Ctrl+C in the terminal. Run only one copy against a phone at a time.
+Run from a graphical desktop. The first run downloads the Qt WebEngine runtime. The desktop app has its own preferences, separate from your browser profile. Run only one copy against a phone at a time.
 
 ## Network use
 
-**To review a location before sharing it**, open **Settings** and turn off **Search the map location automatically**. By default, opening Fuel prices searches your pin or the centre of a close-up map. With automatic search off, the location stays prefilled until you submit it. This setting covers fuel searches. Map tiles, device discovery and the list of supported markets still use the network.
+**To review a location before a fuel search**, open **Settings** and turn off **Search the map location automatically**. By default, opening Fuel prices searches your pin or the centre of a close-up map. This includes your computer's location when you share it on startup or click the target. Sharing your location alone does not start a fuel search. Map providers see the area you view. LocaPort saves the startup preference and may cache map tiles. It does not save a history of location fixes.
 
-Use LocaPort on a trusted computer. Other local programs can use its loopback API. Pairing records and developer images can remain on the computer after Exit. Developer image setup may download files from GitHub and send hardware identifiers to Apple's signing service over HTTPS. See the [security and privacy review](docs/security-privacy.md) for details and remaining risks.
+Use LocaPort on a trusted computer. Pairing records and developer images can remain on the computer after Exit. Developer image setup may download files from GitHub and send hardware identifiers to Apple's signing service over HTTPS. See the [security and privacy review](docs/security-privacy.md) for details and remaining risks.
 
-The server listens on this computer's loopback interface. Scripts and styles ship with the app. The selected tile provider receives requests for the area you view. Address searches and **View area on map** send the submitted query to OpenStreetMap Nominatim. **Follow walking paths online** sends route segments to routing.openstreetmap.de. Routes and bookmarks are parsed in your tab. Station CSVs are processed by the local app and kept in the tab until reload. Device setup may download developer images.
+Scripts and styles ship with the app. The selected tile provider receives requests for the area you view. **Follow walking paths online** sends route segments to routing.openstreetmap.de. Routes and bookmarks are parsed in the app. Station CSVs are processed by the local app and kept in memory until you exit. Device setup may download developer images.
+
+**Place search** uses [OpenStreetMap](https://www.openstreetmap.org/copyright) data through Nominatim by default. No API key is required. Submitted text and **View area on map** queries go online. Typing alone sends nothing. The app keeps the most recent lookup in memory for up to a minute. Use public places and avoid private details. The [public service policy](https://operations.osmfoundation.org/policies/nominatim/) prohibits autocomplete and bulk searches and limits the entire application to one request per second. Each running app spaces requests locally. For deployments with multiple users, [configure a dedicated service](FAQ.md#can-i-use-another-place-search-server).
 
 Opening **Fuel prices** checks [Pumperly](https://geiserx.github.io/Pumperly/reference/api/) for reporting countries and uses your selected point when available. Pumperly searches send a rounded geographic box and grade. In the US and Canada, LocaPort reuses the address from your map search when available. Otherwise it sends the point rounded to three decimal places to OpenStreetMap Nominatim to identify the city. Nominatim also receives submitted ZIP codes and place names. [Gasdip](https://gasdip.com/) receives the city, grade and preferred currency for available listings, plus the state for US listings. LocaPort checks nearby borders and distances locally. Additional city listings use [gasprices.fyi](https://gasprices.fyi/sources/), [Sentinelle Auto](https://groupesentinelle.ca/auto/en/method/) and [GasMap Japan](https://gasmap.jp/about). These providers receive the place name or area identifier and may receive the requested grade. LocaPort requests the latest available rates for each station search from [fxRatesAPI](https://fxratesapi.com/) with [Frankfurter](https://frankfurter.dev/) as a fallback. Currency requests include no location data.
 
@@ -128,4 +153,4 @@ Opening **Fuel prices** checks [Pumperly](https://geiserx.github.io/Pumperly/ref
 - [Install the commit hooks and run the tests](docs/development.md)
 - [Build desktop packages and prepare a release](docs/releases.md)
 
-Modified 2026-12-28 under the [GNU GPLv3](LICENSE). Based on GeoPort by davesc63 and contributors. You may redistribute and modify this software under the license. It comes without warranty.
+Modified 2026-12-29 under the [GNU GPLv3](LICENSE). Based on GeoPort by davesc63 and contributors. You may redistribute and modify this software under the license. It comes without warranty.

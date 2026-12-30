@@ -1,13 +1,11 @@
 """LocaPort, modified 2026-12-28 under GPLv3. See NOTICE.md."""
 
 import argparse
-import atexit
 import csv
 import locale
 import logging
 import re
 import sys
-import threading
 
 import pycountry
 import requests
@@ -21,37 +19,34 @@ from pymobiledevice3.exceptions import (
     PasswordRequiredError,
 )
 from werkzeug.exceptions import BadRequest
-from werkzeug.serving import make_server
 
 if __package__:
     from . import desktop, fuel, fuel_money, station_search, stations
-    from .app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from .app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from .devices import DeviceSession, SessionChanged, SessionError
+    from .transport import CSV_LIMIT, JSON_LIMIT, SESSION_HEADER
 else:
     import desktop
     import fuel
     import fuel_money
     import station_search
     import stations
-    from app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from devices import DeviceSession, SessionChanged, SessionError
+    from transport import CSV_LIMIT, JSON_LIMIT, SESSION_HEADER
 
 app = Flask(__name__, root_path=str(APP_DIR))
 app.config.update(
-    TRUSTED_HOSTS=["localhost", "127.0.0.1"], MAX_CONTENT_LENGTH=16 * 1024
+    TRUSTED_HOSTS=["localhost", "127.0.0.1"], MAX_CONTENT_LENGTH=JSON_LIMIT
 )
 logger = logging.getLogger("LocaPort")
 devices = DeviceSession()
-atexit.register(devices.shutdown)
-server = None
 location = None
-SESSION_HEADER = "X-LocaPort-Session"
 
 
 @app.before_request
 def local_requests_only():
-    # Keep local CLI clients working. Browser requests for device operations
-    # must originate from this server, including its port.
+    # Defense in depth when serving the same templates in browser tests.
     if request.endpoint in (
         "index",
         "static",
@@ -76,6 +71,7 @@ def local_requests_only():
 
 @app.after_request
 def browser_policy(response):
+    geocoder = f"https://{GEOCODER_HOST} " if GEOCODER_HOST else ""
     response.headers.update(
         {
             "Content-Security-Policy": (
@@ -85,7 +81,7 @@ def browser_policy(response):
                 "https://*.tile.openstreetmap.fr "
                 "https://tileserver.memomaps.de "
                 "https://server.arcgisonline.com; "
-                "connect-src 'self' https://nominatim.openstreetmap.org "
+                f"connect-src 'self' {geocoder}"
                 "https://routing.openstreetmap.de; "
                 "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
             ),
@@ -223,7 +219,7 @@ def import_stations():
     # This one local-only, read-only operation accepts larger bodies.
     if request.mimetype != "text/csv":
         raise BadRequest("Choose a CSV file.")
-    request.max_content_length = 4 * 1024 * 1024
+    request.max_content_length = CSV_LIMIT
     try:
         rows = stations.station_csv(request.get_data().decode("utf-8-sig"))
     except (csv.Error, UnicodeError):
@@ -291,7 +287,13 @@ def bad_request(error):
 def device_call(operation, *args, timeout=30):
     session = request.headers.get(SESSION_HEADER)
     try:
-        return devices.call(operation, *args, timeout=timeout, session=session)
+        return devices.call(
+            operation,
+            *args,
+            timeout=timeout,
+            session=session,
+            check_session=request.environ.get("locaport.check_session", False),
+        )
     except (SessionError, DeveloperModeIsNotEnabledError):
         raise
     except (
@@ -412,8 +414,6 @@ def stop_tunnel_thread():
 @app.post("/exit")
 def exit_app():
     device_call(devices.disconnect)
-    if server is not None:
-        threading.Thread(target=server.shutdown, daemon=True).start()
     return jsonify(success=True)
 
 
@@ -447,6 +447,7 @@ def index():
     country = get_user_country()
     return render_template(
         "map.html",
+        geocoder_host=GEOCODER_HOST,
         country_code=country.alpha_2 if country else "",
         app_version_num=APP_VERSION_NUMBER,
     )
@@ -466,16 +467,19 @@ def bonjour_diagnostic(record):
     return True
 
 
+async def empty_discovery():
+    return {}
+
+
 def main():
-    global server
     parser = argparse.ArgumentParser(
         description="LocaPort desktop location simulator"
     )
     parser.add_argument(
-        "--no-browser", action="store_true", help="Skip opening the browser"
-    )
-    parser.add_argument(
-        "--no-desktop", action="store_true", help="Skip the desktop controls"
+        "--smoke-test",
+        nargs="?",
+        const=APP_VERSION_NUMBER,
+        help=argparse.SUPPRESS,
     )
     if sys.platform == "linux" and getattr(sys, "frozen", False):
         parser.add_argument(
@@ -483,7 +487,6 @@ def main():
             action="store_true",
             help="Add this copy to your Applications menu and exit",
         )
-    parser.add_argument("--port", type=int, default=54321)
     parser.add_argument("--wifihost", help="Wi-Fi address of a paired device")
     parser.add_argument(
         "--udid", help="Device identifier for paired Wi-Fi discovery"
@@ -498,6 +501,18 @@ def main():
             parser.error(str(exc))
         print(f"Installed LocaPort launcher at {path}")
         return
+    smoke = args.smoke_test is not None
+    if smoke:
+        if args.smoke_test != APP_VERSION_NUMBER:
+            parser.error("Unexpected packaged version")
+        # Check the packaged ISO data without contacting any fuel providers.
+        if not (
+            pycountry.countries.get(alpha_2="CA")
+            and pycountry.subdivisions.get(code="CA-ON")
+            and pycountry.currencies.get(alpha_3="CAD")
+        ):
+            parser.error("Missing country, subdivision or currency data")
+        devices.discover = empty_discovery
     devices.host, devices.identifier = args.wifihost, args.udid
     # Access logs and device libraries may log request URLs, local paths,
     # network addresses and pairing identifiers even during discovery.
@@ -506,19 +521,11 @@ def main():
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     logging.getLogger("pymobiledevice3").setLevel(logging.CRITICAL)
     logging.getLogger("pymobiledevice3.bonjour").addFilter(bonjour_diagnostic)
-    with make_server("127.0.0.1", args.port, app, threaded=True) as server:
-        try:
-            desktop.run_server(
-                server,
-                devices.shutdown,
-                launch_browser=not args.no_browser,
-                desktop=not args.no_desktop,
-            )
-        except KeyboardInterrupt:
-            pass
-        finally:
-            server = None
+    try:
+        return desktop.run(app, smoke=smoke)
+    finally:
+        devices.shutdown()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

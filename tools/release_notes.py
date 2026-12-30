@@ -45,11 +45,11 @@ def render(tag, changes, directory):
     downloads = {
         "Windows x64": [f"LocaPort-Windows-{tag}.exe"],
         "macOS Apple Silicon": [
-            f"LocaPort-arm-{tag}.dmg",
+            f"LocaPort-macos-arm64-{tag}.dmg",
             f"LocaPort-macos-arm64-{tag}.app.zip",
         ],
         "macOS Intel": [
-            f"LocaPort-x86-{tag}.dmg",
+            f"LocaPort-macos-x64-{tag}.dmg",
             f"LocaPort-macos-x64-{tag}.app.zip",
         ],
         "Ubuntu x64": [f"LocaPort-ubuntu-{tag}.zip"],

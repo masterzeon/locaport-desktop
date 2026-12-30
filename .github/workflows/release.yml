@@ -136,13 +136,22 @@ jobs:
           brew list --versions openssl@3 || brew install openssl@3
           echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
           echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
-      - name: Use managed Python with Tk on native Macs
+      - name: Use managed Python and Qt WebEngine on native Macs
         if: startsWith(matrix.target, 'macos-') && steps.mac.outputs.rosetta != 'true'
         run: |
           python -m pip install uv==0.14.0
           uv venv --managed-python --python 3.12 "$RUNNER_TEMP/desktop"
           uv pip install --python "$RUNNER_TEMP/desktop/bin/python" -r requirements-build.lock
           echo "$RUNNER_TEMP/desktop/bin" >> "$GITHUB_PATH"
+      - name: Install Qt and Chromium runtime libraries for Xvfb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libnss3 \
+            libgbm1 libasound2 libxcomposite1 libxdamage1 libxtst6 \
+            libxrandr2 libxshmfence1 libdrm2 libegl1 libgl1 xauth xvfb
       - if: runner.os != 'macOS'
         run: python -m pip install -r requirements-build.txt -c requirements-build.lock
       - name: Verify target interpreter
@@ -151,7 +160,7 @@ jobs:
           expected="${{ matrix.target == 'macos-x64' && 'x86_64' || 'arm64' }}"
           python -c "import platform; assert platform.machine() == '$expected'"
       - run: python -m unittest discover -s tests -v
-      - name: Exercise the desktop window and both quit paths
+      - name: Exercise embedded controls, files and both quit paths
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then

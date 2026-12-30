@@ -5,13 +5,10 @@ import platform
 import plistlib
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
-from urllib.request import ProxyHandler, Request, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,90 +19,36 @@ NAME = "LocaPort"
 
 
 def smoke_test(executable):
-    """Start the binary outside the checkout without a phone."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    origin = f"http://127.0.0.1:{port}"
-    http = build_opener(ProxyHandler({}))
+    """Exercise the real embedded renderer without a port or a phone."""
     with tempfile.TemporaryDirectory() as cwd:
-        process = subprocess.Popen(
-            [executable, "--no-browser", "--port", str(port)], cwd=cwd
+        subprocess.run(
+            [executable, "--smoke-test", VERSION],
+            cwd=cwd,
+            timeout=90,
+            check=True,
         )
-        try:
-            deadline = time.monotonic() + 90
-            while True:
-                if process.poll() is not None:
-                    raise RuntimeError(
-                        f"App exited at startup ({process.returncode})"
-                    )
-                try:
-                    with socket.create_connection(
-                        ("127.0.0.1", port), timeout=1
-                    ):
-                        break
-                except OSError:
-                    if time.monotonic() > deadline:
-                        raise TimeoutError(
-                            "Packaged app did not start"
-                        ) from None
-                    time.sleep(0.25)
-            for path, marker in {
-                "/": f"{NAME} {VERSION}",
-                "/static/locaport.js": "updateControls",
-                "/static/map.js": "initializeMap",
-                "/static/theme.js": "prefers-color-scheme",
-                "/static/units.js": "initializeUnits",
-                "/static/vendor/country-coder/country-coder.iife.js": (
-                    "roadSpeedUnit"
-                ),
-                "/static/vendor/country-coder/LICENSE.md": "ISC License",
-                "/static/fuel.js": "initializeFuel",
-                "/static/stations.csv": "country,station,lat,lon",
-                "/static/tracks.js": "initializeTracks",
-                "/static/vendor/saxes/saxes.js": "SaxesParser",
-                "/static/vendor/saxes/LICENSE": "The ISC License",
-                "/static/vendor/saxes/xmlchars-LICENSE.txt": "xmlchars",
-                "/static/vendor/tcltk/Tcl-LICENSE.txt": "Regents",
-                "/static/vendor/tcltk/Tk-LICENSE.txt": "Regents",
-                "/static/locaport.css": ".workspace",
-                "/static/icons.svg": 'id="pin"',
-                "/static/mark.svg": "<svg",
-                "/static/vendor/leaflet/leaflet.js": "Leaflet",
-                "/static/vendor/leaflet/leaflet.css": ".leaflet-container",
-                "/static/vendor/leaflet/LICENSE": "BSD 2-Clause",
-                "/faq": 'id="enable-developer-mode-on-iphone"',
-                "/credits": "davesc63",
-                "/license": "GNU GENERAL PUBLIC LICENSE",
-            }.items():
-                with http.open(origin + path, timeout=10) as response:
-                    if marker not in response.read().decode():
-                        raise RuntimeError(
-                            f"Missing packaged resource at {path}"
-                        )
-            with http.open(
-                Request(origin + "/exit", data=b""), timeout=10
-            ) as response:
-                response.read()
-            if process.wait(timeout=15) != 0:
-                raise RuntimeError("Packaged app failed to shut down cleanly")
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
 
 
 def make_dmg(app, destination):
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    if not info.get("NSLocationUsageDescription"):
+        raise RuntimeError("Missing Mac location permission description")
     icon = app / "Contents/Resources" / info["CFBundleIconFile"]
     if icon.read_bytes() != (ROOT / "images/LocaPort.icns").read_bytes():
         raise RuntimeError("Incorrect Mac application icon")
-    subprocess.run(
-        ["codesign", "--verify", "--deep", "--strict", app], check=True
-    )
+    verify = ["codesign", "--verify", "--deep", "--strict"]
+    subprocess.run([*verify, app], check=True)
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp)
-        subprocess.run(["ditto", app, stage / app.name], check=True)
+        installed = stage / app.name
+        # APFS clones bypass compression. Compress only the staged app so
+        # the portable ZIP is always created from ordinary files.
+        subprocess.run(
+            ["ditto", "--noclone", "--hfsCompression", app, installed],
+            check=True,
+        )
+        subprocess.run([*verify, installed], check=True)
+        smoke_test(installed / "Contents/MacOS" / NAME)
         (stage / "Applications").symlink_to("/Applications")
         subprocess.run(
             [
@@ -175,7 +118,7 @@ def package(frozen):
         )
     machine = platform.machine().lower()
     if sys.platform == "darwin" and machine in ("arm64", "x86_64"):
-        target = "arm" if machine == "arm64" else "x86"
+        target = "macos-arm64" if machine == "arm64" else "macos-x64"
         app = frozen / f"{NAME}.app"
         executable = app / "Contents/MacOS" / NAME
         suffix = "dmg"
@@ -209,8 +152,7 @@ def package(frozen):
         candidate = Path(staging) / destination.name
         if suffix == "dmg":
             make_dmg(app, candidate)
-            arch = "arm64" if machine == "arm64" else "x64"
-            archive = Path(staging) / f"{NAME}-macos-{arch}-v{VERSION}.app.zip"
+            archive = candidate.with_suffix(".app.zip")
             subprocess.run(
                 ["ditto", "-c", "-k", "--keepParent", app, archive],
                 check=True,

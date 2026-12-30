@@ -79,7 +79,9 @@ class DeviceSession:
         self._simulating = False
         self._session = None
 
-    def call(self, operation, *args, timeout=30, session=None):
+    def call(
+        self, operation, *args, timeout=30, session=None, check_session=False
+    ):
         # Flask uses multiple threads. Per-request asyncio.run would
         # cancel the tunnel's background tasks as soon as Connect returned.
         with self._start_lock:
@@ -94,7 +96,9 @@ class DeviceSession:
             async with self._commands:
                 # A new connection may have replaced this tab's phone while
                 # the command was waiting for the tunnel. Check under lock.
-                if session is not None and session != self._session:
+                if (
+                    check_session or session is not None
+                ) and session != self._session:
                     raise SessionChanged(
                         "The device session changed. Refresh and reconnect."
                     )
@@ -415,7 +419,9 @@ class DeviceSession:
             )
             self._stack = stack.pop_all()
             self._simulator = simulator
-            self._session = secrets.token_urlsafe(24)
+            # Qt WebEngine lowercases custom scheme response headers.
+            # Lowercase hex preserves all 24 random bytes on the round trip.
+            self._session = secrets.token_hex(24)
             return {
                 "session": self._session,
                 "connected": True,

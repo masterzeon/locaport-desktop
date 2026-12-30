@@ -139,8 +139,10 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("Connect", result.json["error"])
 
 
-class PhoneTests(unittest.TestCase):
-    def setUp(self):
+class SimulatedPhone:
+    """Exercise the real session and command queue with offline drivers."""
+
+    def prepare_phone(self):
         self.client = main.app.test_client()
         self.session = devices.DeviceSession()
         self.enterContext(patch.object(main, "devices", self.session))
@@ -233,6 +235,11 @@ class PhoneTests(unittest.TestCase):
         )
         self.addCleanup(self.session.shutdown)
 
+
+class PhoneTests(SimulatedPhone, unittest.TestCase):
+    def setUp(self):
+        self.prepare_phone()
+
     def connect(self, transport="USB"):
         return self.client.post(
             "/connect_device", json={"udid": "test", "connType": transport}
@@ -286,6 +293,17 @@ class PhoneTests(unittest.TestCase):
         for detail in ("private-device", "/private/pairing"):
             self.assertNotIn(detail, str(messages.output) + response.text)
         self.rsd.__aexit__.assert_awaited_once()
+
+    def test_session_survives_lowercased_response_headers(self):
+        token = self.connect("Network").headers[main.SESSION_HEADER]
+        self.assertRegex(token, r"^[0-9a-f]{48}$")
+        result = self.client.post(
+            "/set_location",
+            headers={main.SESSION_HEADER: token.lower()},
+            json={"lat": 40, "lng": -74},
+        )
+        self.assertEqual(result.status_code, 200)
+        self.simulator.set.assert_awaited_once_with(40, -74)
 
     def test_old_tab_cannot_control_replacement_session(self):
         first = self.connect().headers[main.SESSION_HEADER]

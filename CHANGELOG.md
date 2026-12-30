@@ -1,5 +1,17 @@
 # LocaPort changes
 
+## v1.1.2
+
+- Find businesses, offices and landmarks by name in Point, map search and Fuel prices. Choose between matches by address and coordinates. Save suggests the place name.
+- Open the map and controls in LocaPort's own window. The app bundles Qt WebEngine and runs without a local web server. Closing the main window ends the device session.
+- Start on OpenStreetMap. Light and dark appearance settings affect only the controls. A personal Stadia Maps key enables additional map styles.
+- Choose whether to start at this computer's location or on the world map. Click the target above zoom to get a fresh location. Opening Fuel prices automatically searches near that pin unless you turn off automatic searches in Settings.
+- Restrict the embedded renderer's network requests to map, address and walking route services. Reject missing or stale session tokens for connected device controls.
+- Fix a false “device session changed” error that disconnected USB and Wi-Fi controls on the first simulation in the embedded window.
+- Skip the embedded renderer's search for a video plug-in in other browsers' data folders to prevent an unnecessary macOS privacy alert.
+- Match the macOS DMG and app ZIP filename prefixes for each processor.
+- Reduce installed size by omitting unused packaging dependencies. Mac disk images keep the app compressed on supported volumes.
+
 ## v1.1.1
 
 - Reopen the browser or quit the server from a desktop status window. On supported desktops, click the LocaPort pin in the menu bar or system tray to show the window.

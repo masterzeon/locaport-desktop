@@ -4,3 +4,4 @@ markdown-it-py==4.4.0
 pycountry==26.2.16
 requests==2.34.2
 pymobiledevice3==11.84.0
+PySide6-WebEngine==6.12.1.140

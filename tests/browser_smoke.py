@@ -15,6 +15,7 @@ from src import fuel, main, stations
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(main.app.config, STADIA_ENABLED=True))
         self.enterContext(patch("src.retail_prices.reports", return_value=[]))
         self.enterContext(
             patch.dict(main.station_search.city_prices.city_cache, clear=True)
@@ -96,7 +97,6 @@ class WorkspaceTests(unittest.TestCase):
             patch.object(main, "device_call", side_effect=self.device_call)
         )
         self.enterContext(patch.object(main, "location", None))
-        self.enterContext(patch.object(main, "server", None))
         self.enterContext(
             patch.object(logging.getLogger("werkzeug"), "level", logging.ERROR)
         )
@@ -243,7 +243,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_manual_point_without_tiles_or_search(self):
         p = self.page
         p.route(
-            "https://tiles.stadiamaps.com/**",
+            "https://server.arcgisonline.com/**",
             lambda route: route.fulfill(status=200, body=""),
         )
         p.route(
@@ -440,6 +440,136 @@ class WorkspaceTests(unittest.TestCase):
             "15 rue inconnue, Lyon"
         )
         expect(self.find("#save-point")).to_be_disabled()
+
+    def mock_named_places(self):
+        first = {
+            "name": "Café Central",
+            "display_name": "Café Central, Calle Norte 1, Madrid",
+            "lat": "40.420",
+            "lon": "-3.70",
+            "address": {"country_code": "es", "city": "Madrid"},
+        }
+        second = dict(
+            first,
+            display_name="Café Central, Calle Sur 2, Madrid",
+            lat="40.408",
+            lon="-3.71",
+        )
+
+        def reply(route):
+            self.queries.append(route.request.url)
+            route.fulfill(
+                json=[
+                    None,
+                    dict(first, lat=False),
+                    dict(first, lon="999"),
+                    first,
+                    first,
+                    second,
+                ],
+                headers={"Access-Control-Allow-Origin": self.origin},
+            )
+
+        self.page.route("https://nominatim.openstreetmap.org/**", reply)
+
+    def test_pick_a_branch_from_point_and_map(self):
+        self.mock_named_places()
+        p = self.page
+        p.fill("#coordinates", "Café Central, Madrid")
+        p.press("#coordinates", "Tab")
+        self.assertEqual(self.queries, [])
+        p.click("#find-address")
+        choices = self.find("#place-choices button")
+        expect(choices).to_have_count(2)
+        expect(choices.first).to_be_focused()
+        expect(choices.first).to_contain_text("Calle Norte 1")
+        expect(choices.last).to_contain_text("40.408000, -3.710000")
+        expect(self.find("#save-point")).to_be_disabled()
+        p.keyboard.press("Tab")
+        p.keyboard.press("Enter")
+        expect(self.find("#coordinates")).to_have_value("40.408000, -3.710000")
+        expect(self.find("#point-match")).to_contain_text("Calle Sur 2")
+        expect(self.find("#place")).to_have_value(
+            "Café Central, Calle Sur 2, Madrid"
+        )
+        p.click("#save-point")
+        expect(self.find("#point-name")).to_have_value("Café Central")
+        p.keyboard.press("Escape")
+        p.fill("#place", "Café Central, Madrid")
+        p.press("#place", "Enter")
+        choices.first.click()
+        expect(self.find("#coordinates")).to_have_value("40.420000, -3.700000")
+        self.assertEqual(len(self.queries), 1)
+        self.assertIn("limit=8", self.queries[0])
+        self.assertIn("q=Caf%C3%A9+Central", self.queries[0])
+        self.assertNotIn("viewbox", self.queries[0])
+        self.assertNotIn("countrycodes", self.queries[0])
+        p.fill("#coordinates", "40, -3")
+        p.press("#coordinates", "Enter")
+        expect(self.find("#point-match")).to_be_hidden()
+        expect(self.find("#place")).to_have_value("")
+        self.assertEqual(len(self.queries), 1)
+
+    def test_fuel_place_cancel_and_pick_leave_map_unchanged(self):
+        self.mock_named_places()
+        p = self.page
+        p.click("#fuel-button")
+        p.fill("#fuel-city", "Café Central, Madrid")
+        self.assertFalse(self.queries)
+        p.press("#fuel-city", "Enter")
+        expect(self.find("#place-dialog")).to_be_visible()
+        p.keyboard.press("Escape")
+        expect(self.find("#fuel-result")).to_contain_text("choose a place")
+        self.nearby.assert_not_called()
+        expect(self.find("#fuel-dialog")).to_be_visible()
+        p.press("#fuel-city", "Enter")
+        self.find("#place-choices button").last.click()
+        expect(self.find("#fuel-match")).to_contain_text("Calle Sur 2")
+        expect(self.find("#fuel-match")).to_contain_text("40.408000")
+        expect(self.find("#fuel-result")).to_contain_text("No reports")
+        self.nearby.assert_called_with(
+            "ES", "E5", 40.408, -3.71, stations.RADIUS_KM
+        )
+        self.assertEqual(len(self.queries), 1)
+        expect(self.find("#coordinates")).to_have_value("")
+        self.assertTrue(p.evaluate("marker == null"))
+        p.fill("#fuel-city", "Another place")
+        expect(self.find("#fuel-match")).to_be_hidden()
+
+    def test_single_office_is_text_and_reuses_its_address_for_fuel(self):
+        name = "Office <img src=x onerror=alert(1)>"
+        office = {
+            "name": name,
+            "display_name": name + ", Test Street",
+            "lat": "38.053",
+            "lon": "-84.459",
+            "category": "office",
+            "address": {
+                "country_code": "us",
+                "city": "Lexington",
+                "ISO3166-2-lvl4": "US-KY",
+            },
+        }
+
+        def reply(route):
+            self.queries.append(route.request.url)
+            route.fulfill(
+                json=[office],
+                headers={"Access-Control-Allow-Origin": self.origin},
+            )
+
+        p = self.page
+        p.route("https://nominatim.openstreetmap.org/**", reply)
+        p.fill("#place", "Test Office, Lexington")
+        p.press("#place", "Enter")
+        expect(self.find("#point-match strong")).to_have_text(name)
+        expect(self.find("#point-match img")).to_have_count(0)
+        expect(self.find("#place-dialog")).to_be_hidden()
+        p.click("#fuel-button")
+        expect(self.find("#fuel-match strong")).to_have_text(name)
+        expect(self.find("#fuel-match small")).to_have_count(0)
+        expect(self.find("#fuel-area")).to_contain_text("Lexington, KY")
+        self.assertEqual(len(self.queries), 1)
 
     def test_auto_theme_and_persistent_overrides(self):
         p = self.page
@@ -664,14 +794,13 @@ class WorkspaceTests(unittest.TestCase):
         p = self.page
         p.add_init_script("Intl.DisplayNames = undefined;")
         p.route(
-            "https://tiles.stadiamaps.com/**",
+            "https://tile.openstreetmap.org/**",
             lambda route: route.fulfill(content_type="image/png", body=b""),
         )
         p.reload()
+        expect(self.find("#layer")).to_have_value("World streets")
         expect(
-            self.find(
-                'img.leaflet-tile-loaded[src*="tile.openstreetmap.org"]'
-            ).first
+            self.find('img.leaflet-tile-loaded[src*="World_Street_Map"]').first
         ).to_be_visible()
         p.click("#zoom-in")
         expect(self.find("#zoom-out")).to_be_enabled()
@@ -740,6 +869,50 @@ class WorkspaceTests(unittest.TestCase):
         p.keyboard.press("Escape")
         expect(self.find("#coordinates")).to_have_value("")
 
+    def test_default_without_stadia_key(self):
+        main.app.config["STADIA_ENABLED"] = False
+        self.page.emulate_media(color_scheme="dark")
+        self.page.reload()
+        selector = 'img.leaflet-tile-loaded[src*="tile.openstreetmap.org"]'
+        expect(self.find(selector).first).to_be_visible()
+        expect(self.find("#layer")).to_have_value("OpenStreetMap")
+        expect(self.find("#layer option[value='auto']")).to_have_count(0)
+        expect(self.find("html")).to_have_class("dark")
+        expect(self.find(".leaflet-tile-pane")).to_have_css("filter", "none")
+        expect(
+            self.find("#layer option[value='Stadia Bright']")
+        ).to_have_count(0)
+        self.page.emulate_media(color_scheme="light")
+        expect(self.find("html")).not_to_have_class("dark")
+        expect(self.find("#layer")).to_have_value("OpenStreetMap")
+
+    def test_layer_failure_returns_to_openstreetmap(self):
+        self.page.route(
+            "https://tiles.stadiamaps.com/**",
+            lambda route: route.fulfill(content_type="image/png", body=b""),
+        )
+        self.page.click("#layers")
+        self.page.select_option("#layer", "Stadia Bright")
+        expect(self.find("#map-note")).to_contain_text(
+            "Switched to OpenStreetMap"
+        )
+        expect(self.find("#layer")).to_have_value("OpenStreetMap")
+
+    def test_appearance_does_not_restyle_or_reload_any_map(self):
+        p = self.page
+        for name in p.locator("#layer option").all_text_contents():
+            p.click("#layers")
+            p.select_option("#layer", name)
+            p.evaluate("window.originalTiles = tiles")
+            for mode in ("dark", "light"):
+                p.select_option("#theme", mode)
+                expect(self.find("html")).to_have_attribute("data-theme", mode)
+                expect(self.find("#layer")).to_have_value(name)
+                self.assertTrue(p.evaluate("tiles === window.originalTiles"))
+                expect(self.find(".leaflet-tile-pane")).to_have_css(
+                    "filter", "none"
+                )
+
     def test_world_uses_active_tiles_through_zoom_and_theme_changes(self):
         page = self.page
         page.set_viewport_size({"width": 1474, "height": 912})
@@ -749,9 +922,10 @@ class WorkspaceTests(unittest.TestCase):
             expect(self.find(selector).first).to_be_visible()
 
         page.emulate_media(color_scheme="light")
-        active_tiles("/tiles/osm_bright/")
+        active_tiles("tile.openstreetmap.org")
         page.emulate_media(color_scheme="dark")
-        active_tiles("/tiles/alidade_smooth_dark/")
+        expect(self.find("html")).to_have_class("dark")
+        active_tiles("tile.openstreetmap.org")
         page.click("#layers")
         page.select_option("#layer", "Satellite")
         active_tiles("/World_Imagery/MapServer/tile/")
@@ -761,13 +935,14 @@ class WorkspaceTests(unittest.TestCase):
         active_tiles("/World_Imagery/MapServer/tile/3/")
         page.click("#zoom-out")
         expect(self.find("#zoom-out")).to_be_disabled()
-        page.click("#recenter")
+        page.click("#layers")
+        page.click("#fit-map")
         active_tiles("/World_Imagery/MapServer/tile/2/")
         expect(self.find("#layer")).to_have_value("Satellite")
         expect(self.find("#coordinates")).to_have_value("")
         page.click("#layers")
-        page.select_option("#layer", "auto")
-        active_tiles("/tiles/osm_bright/")
+        page.select_option("#layer", "Alidade Dark")
+        active_tiles("/tiles/alidade_smooth_dark/")
 
     def test_wrapped_map_click_selects_the_visible_place(self):
         page = self.page
@@ -790,7 +965,8 @@ class WorkspaceTests(unittest.TestCase):
         self.find("#crosshair").hover()
         p.mouse.wheel(0, -100)
         p.wait_for_function("() => map.getZoom() > map.getMinZoom()")
-        p.click("#recenter")
+        p.click("#layers")
+        p.click("#fit-map")
         # Preserve the geography under the pointer across rapid inputs.
         p.mouse.move(732, 330)
         p.evaluate("""window.anchor =
@@ -881,7 +1057,8 @@ class WorkspaceTests(unittest.TestCase):
         expect(self.find("#zoom-out")).to_be_disabled()
         self.assertTrue(page.evaluate("worldView"))
         page.evaluate("map.setView([10, 10], 5, {animate: false})")
-        page.click("#recenter")
+        page.click("#layers")
+        page.click("#fit-map")
         expect(self.find("#zoom-out")).to_be_disabled()
         self.assertEqual(0, self.find(".point-pin").count())
         page.fill("#coordinates", "41.38, 2.17")
@@ -890,6 +1067,170 @@ class WorkspaceTests(unittest.TestCase):
         page.fill("#coordinates", "")
         expect(self.find("#zoom-out")).to_be_disabled()
         expect(self.find("#coordinates")).to_have_value("")
+
+    def enable_location(self, handler):
+        main.app.config["HOST_LOCATION"] = True
+        self.page.route(self.origin + "/api/current-location", handler)
+        self.page.reload()
+        expect(self.find("#location-consent")).to_be_visible()
+
+    def test_shared_startup_location_searches_only_on_opening_fuel(self):
+        p = self.page
+        requests = []
+
+        def locate(route):
+            requests.append(route.request.method)
+            route.fulfill(json={"lat": 40.417, "lng": -3.704, "accuracy": 21})
+
+        self.enable_location(locate)
+        self.assertFalse(requests)
+        p.click("#use-location")
+        point = "40.417000, -3.704000"
+        expect(self.find("#coordinates")).to_have_value(point)
+        expect(self.find("#map-note")).to_contain_text("21 m")
+        self.assertGreaterEqual(p.evaluate("map.getZoom()"), 13)
+        p.reload()
+        expect(self.find("#coordinates")).to_have_value(point)
+        self.assertEqual(requests, ["POST", "POST"])
+        self.assertNotIn(point, p.evaluate("JSON.stringify(localStorage)"))
+        self.nearby.assert_not_called()
+        self.assertFalse(self.queries)
+        self.nearby.return_value = [
+            stations.report(
+                name="Test station",
+                lat=40.417,
+                lng=-3.704,
+                address="",
+                region="",
+                grade="E5",
+                price=1.65,
+                currency="EUR",
+                unit="L",
+                observed=None,
+            )
+        ]
+        p.click("#fuel-button")
+        expect(self.find("#fuel-city")).to_have_value(point)
+        expect(self.find("#fuel-result")).to_have_text("1.65 EUR/L")
+        expect(self.find("#select-fuel")).to_be_enabled()
+        self.nearby.assert_called_once_with(
+            "ES", "E5", 40.417, -3.704, stations.RADIUS_KM
+        )
+        p.keyboard.press("Escape")
+        p.click("#settings")
+        p.uncheck("#locate-at-start")
+        p.click("#settings-form .primary")
+        p.reload()
+        expect(self.find("#location-consent")).to_be_hidden()
+        expect(self.find("#coordinates")).to_have_value("")
+        self.assertEqual(len(requests), 2)
+
+    def test_shared_location_respects_saved_fuel_opt_out(self):
+        p = self.page
+        p.click("#settings")
+        p.uncheck("#auto-fuel-search")
+        p.click("#settings-form .primary")
+        self.enable_location(
+            lambda r: r.fulfill(json={"lat": 40.417, "lng": -3.704})
+        )
+        p.click("#use-location")
+        expect(self.find("#coordinates")).to_have_value("40.417000, -3.704000")
+        p.click("#fuel-button")
+        expect(self.find("#fuel-city")).to_have_value("40.417000, -3.704000")
+        expect(self.find("#fuel-result")).to_contain_text("Press Enter")
+        self.nearby.assert_not_called()
+        self.assertFalse(self.queries)
+        p.press("#fuel-city", "Enter")
+        expect(self.find("#fuel-result")).to_contain_text("No reports")
+        self.nearby.assert_called_once()
+
+    def test_open_fuel_while_waiting_for_location_uses_new_pin_once(self):
+        p = self.page
+        held = []
+        self.enable_location(held.append)
+        p.click("#use-world")
+        p.fill("#coordinates", "41.38, 2.17")
+        p.press("#coordinates", "Enter")
+        with p.expect_request("**/api/current-location"):
+            p.click("#recenter")
+        p.click("#fuel-button")
+        expect(self.find("#fuel-result")).to_contain_text("Finding")
+        self.nearby.assert_not_called()
+        held[0].fulfill(json={"lat": 40.417, "lng": -3.704})
+        expect(self.find("#fuel-city")).to_have_value("40.417000, -3.704000")
+        expect(self.find("#fuel-result")).to_contain_text("No reports")
+        self.nearby.assert_called_once_with(
+            "ES", "E5", 40.417, -3.704, stations.RADIUS_KM
+        )
+
+    def test_late_fix_cannot_submit_after_edit_or_close(self):
+        p = self.page
+        held = []
+        self.enable_location(held.append)
+        for button in ("#use-location", "#recenter"):
+            with p.expect_request("**/api/current-location"):
+                p.click(button)
+            p.click("#fuel-button")
+            expect(self.find("#fuel-result")).to_contain_text("Finding")
+            if button == "#use-location":
+                p.fill("#fuel-city", "London")
+            else:
+                p.keyboard.press("Escape")
+            held.pop().fulfill(json={"lat": 40.417, "lng": -3.704})
+            expect(self.find("#recenter")).to_be_enabled()
+            if button == "#use-location":
+                expect(self.find("#fuel-city")).to_have_value("London")
+                p.keyboard.press("Escape")
+            self.nearby.assert_not_called()
+            self.assertFalse(self.queries)
+
+    def test_location_denied_preserves_pin_and_manual_retry(self):
+        p = self.page
+        replies = iter(
+            [
+                {"reason": "denied"},
+                {"reason": "timeout"},
+                {"lat": 41, "lng": -72},
+            ]
+        )
+        self.enable_location(lambda r: r.fulfill(json=next(replies)))
+        p.click("#use-location")
+        expect(self.find("#map-note")).to_contain_text("Location Services")
+        p.reload()
+        expect(self.find("#location-consent")).to_be_hidden()
+        p.fill("#coordinates", "40, -74")
+        p.press("#coordinates", "Enter")
+        p.click("#recenter")
+        expect(self.find("#map-note")).to_contain_text("timed out")
+        expect(self.find("#coordinates")).to_have_value(
+            "40.000000, -74.000000"
+        )
+        p.click("#recenter")
+        expect(self.find("#coordinates")).to_have_value(
+            "41.000000, -72.000000"
+        )
+        p.click("#settings")
+        expect(self.find("#locate-at-start")).not_to_be_checked()
+
+    def test_late_location_cannot_replace_a_manual_selection(self):
+        p = self.page
+        held = []
+        self.enable_location(held.append)
+        p.click("#use-world")
+        p.reload()
+        expect(self.find("#location-consent")).to_be_hidden()
+        self.assertFalse(held)
+        with p.expect_request("**/api/current-location"):
+            p.click("#recenter")
+        expect(self.find("#recenter")).to_be_disabled()
+        p.fill("#coordinates", "40, -74")
+        p.press("#coordinates", "Enter")
+        expect(self.find("#recenter")).to_be_enabled()
+        held[0].fulfill(json={"lat": 41, "lng": -72})
+        expect(self.find("#coordinates")).to_have_value(
+            "40.000000, -74.000000"
+        )
+        self.assertTrue(p.evaluate("pendingPosition === null"))
 
     def test_review_fuel_location_before_it_leaves_the_tab(self):
         p = self.page

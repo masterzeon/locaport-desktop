@@ -2,8 +2,8 @@
 'use strict';
 
 let map, marker, tiles, noteTimer, tileTimer;
-let searchRequest;
 let selectedAddress;
+let pendingPosition = null;
 let worldView = false;
 const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const stadia = '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> ' +
@@ -16,12 +16,14 @@ const layers = {
     'World streets': ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', 'Esri, DeLorme, NAVTEQ, USGS, Intermap, GIS User Community'],
     'Topographic': ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', 'Esri, DeLorme, USGS, FAO, NOAA, GIS User Community']
 };
-for (const [name, style] of Object.entries({
+const stadiaEnabled = document.documentElement.hasAttribute('data-stadia');
+const stadiaStyles = {
     'Stadia Bright': 'osm_bright', 'Alidade Smooth': 'alidade_smooth',
     'Alidade Dark': 'alidade_smooth_dark', 'Alidade Satellite': 'alidade_satellite',
     'Outdoors': 'outdoors', 'Stamen Toner': 'stamen_toner',
     'Stamen Watercolor': 'stamen_watercolor', 'Stamen Terrain': 'stamen_terrain'
-})) {
+};
+for (const [name, style] of Object.entries(stadiaEnabled ? stadiaStyles : {})) {
     const watercolor = style === 'stamen_watercolor';
     layers[name] = ['https://tiles.stadiamaps.com/tiles/' + style + '/{z}/{x}/{y}' +
         (watercolor ? '.jpg' : '{r}.png'), stadia + (style.startsWith('stamen') ? ' · Stamen Design' : ''), watercolor ? 16 : 19];
@@ -35,11 +37,110 @@ function mapNote(text, duration = 3700) {
     noteTimer = setTimeout(() => { note.hidden = true; }, duration);
 }
 
-function updateLayer() {
+const findingLocation = 'Finding this computer’s location…';
+function cancelPosition() {
+    if (!pendingPosition) return;
+    pendingPosition.controller.abort();
+    pendingPosition = null;
+    const button = element('recenter');
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    const note = element('map-note');
+    if (note.textContent === findingLocation) note.hidden = true;
+}
+
+function initializeLocation() {
+    const button = element('recenter');
+    if (!document.documentElement.hasAttribute('data-host-location')) {
+        button.hidden = true;
+        return;
+    }
+    const key = 'locaport-locate-at-start';
+    const setting = element('locate-at-start');
+    const dialog = element('location-consent');
+    let preference = null;
+    try { preference = localStorage.getItem(key); } catch { /* Ask each launch. */ }
+    function remember(enabled) {
+        preference = String(enabled);
+        setting.checked = enabled;
+        try { localStorage.setItem(key, preference); } catch { /* Session only. */ }
+    }
+
+    function locate() {
+        if (pendingPosition) return;
+        if (playing || drawing) return mapNote('Pause playback or finish drawing before locating.');
+        cancelSearch();
+        const request = pendingPosition = {controller: new AbortController()};
+        request.result = getPosition(request);
+    }
+
+    async function getPosition(request) {
+        const {controller} = request;
+        const timeout = setTimeout(() => controller.abort(), 65000);
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        mapNote(findingLocation, 65000);
+        const errors = {
+            denied: 'Location access denied. Allow LocaPort in Location Services in system settings, then click the target again.',
+            timeout: 'Location timed out. Check Location Services and Wi-Fi, then try again.',
+            busy: 'Location is still updating. Try again in a moment.',
+            unavailable: 'Location unavailable. Check Location Services and Wi-Fi, or search for a place.'
+        };
+        try {
+            const response = await fetch('/api/current-location', {
+                method: 'POST', signal: controller.signal, cache: 'no-store'
+            });
+            const data = requestSucceeded(response) ? await response.json() : null;
+            if (pendingPosition !== request) return;
+            if (!validPoint(data?.lat, data?.lng)) {
+                if (data?.reason === 'denied') remember(false);
+                return mapNote(errors[data?.reason] || errors.unavailable, 10000);
+            }
+            cancelPosition();
+            showView('point');
+            selectPoint(data.lat, data.lng, true);
+            const accuracy = data.accuracy > 0 ? ' · Accuracy about ' + routeDistance(data.accuracy) : '';
+            mapNote('Computer location' + accuracy, 5000);
+            return element('coordinates').value;
+        } catch {
+            if (pendingPosition === request) {
+                mapNote(controller.signal.aborted ? errors.timeout : errors.unavailable, 10000);
+            }
+        } finally {
+            clearTimeout(timeout);
+            if (pendingPosition === request) cancelPosition();
+        }
+    }
+
+    // Never let a late fix replace a manual selection, pan or route.
+    map.on('dragstart zoomstart', cancelPosition);
+    for (const id of ['place', 'coordinates']) element(id).addEventListener('input', cancelPosition);
+    for (const id of ['settings', 'save-point', 'exit']) {
+        element(id).addEventListener('click', cancelPosition);
+    }
+    button.addEventListener('click', locate);
+    for (const id of ['settings', 'fuel-settings']) {
+        element(id).addEventListener('click', () => { setting.checked = preference === 'true'; });
+    }
+    element('settings-form').addEventListener('submit', () => remember(setting.checked));
+    element('use-location').addEventListener('click', () => {
+        remember(true);
+        dialog.close();
+        locate();
+    });
+    element('use-world').addEventListener('click', () => {
+        remember(false);
+        dialog.close();
+    });
+    dialog.addEventListener('cancel', () => remember(false));
+    dialog.querySelector('.close').addEventListener('click', () => remember(false));
+    if (preference === null) dialog.showModal();
+    else if (preference === 'true') locate();
+}
+
+function updateLayer(allowFallback = true) {
     const styles = element('layer');
-    const automatic = document.documentElement.classList.contains('dark') ? 'Alidade Dark' : 'Stadia Bright';
-    styles.options[0].textContent = 'Auto · ' + automatic;
-    const name = styles.value === 'auto' ? automatic : styles.value;
+    const name = styles.value;
     const [url, attribution, maxZoom = 19] = layers[name];
     if (tiles?.options.styleName === name) return;
     clearTimeout(tileTimer);
@@ -54,13 +155,14 @@ function updateLayer() {
     // must not hide a failure on the next pan or zoom.
     function unavailable() {
         if (layer !== tiles || !map) return;
-        if (name === 'OpenStreetMap') {
+        if (!allowFallback) {
             mapNote('Map tiles unavailable. Check your connection or choose another layer.', 9000);
             return;
         }
-        styles.value = 'OpenStreetMap';
-        updateLayer();
-        mapNote(name + ' unavailable. Switched to OpenStreetMap. Choose Auto to retry.', 6500);
+        // Try one other provider. Never cycle between two offline layers.
+        styles.value = name === 'OpenStreetMap' ? 'World streets' : 'OpenStreetMap';
+        updateLayer(false);
+        mapNote(name + ' unavailable. Switched to ' + styles.value + '.', 6500);
     }
     let loaded = 0, failed = 0;
     layer.on('loading', () => {
@@ -126,28 +228,39 @@ function fitRoute() {
     useLocationUnits(...track[0]);
 }
 
-function clearMarker() {
+function clearPlaceMatch() {
+    if (!selectedAddress) return;
+    map?.attributionControl.removeAttribution(osm);
     selectedAddress = null;
+    const search = element('place');
+    if (search.value === search.dataset.match) search.value = '';
+    delete search.dataset.match;
+    renderPlace(element('point-match'), null);
+}
+
+function clearMarker() {
     marker?.remove();
     marker = null;
     element('crosshair').hidden = !map || drawing;
     if (map && !element('coordinates').value.trim() && !drawing) {
-        const search = element('place');
-        if (search.value === search.dataset.match) search.value = '';
         showWorld();
     }
 }
 
-function selectPoint(lat, lng, center = false, address = null) {
+function selectPoint(lat, lng, center = false, place = null) {
     if (!validPoint(lat, lng)) return;
+    cancelPosition();
     cancelSearch();
-    const search = element('place');
-    if (search.value === search.dataset.match) search.value = '';
+    clearPlaceMatch();
     const point = [lat, lng];
     setCoordinates(lat.toFixed(6), lng.toFixed(6));
     const input = element('coordinates');
     input.dataset.match = input.value;
-    selectedAddress = address && {lat: +lat.toFixed(6), lng: +lng.toFixed(6), address};
+    if (place) {
+        selectedAddress = {...place, lat: +lat.toFixed(6), lng: +lng.toFixed(6)};
+        renderPlace(element('point-match'), place);
+        map?.attributionControl.addAttribution(osm);
+    }
     useLocationUnits(lat, lng);
     if (!map) return;
     element('crosshair').hidden = true;
@@ -170,75 +283,8 @@ function selectPoint(lat, lng, center = false, address = null) {
     if (center) centerPoint(point, Math.max(13, map.getZoom()));
 }
 
-let lastLookup = 0;
-function cancelSearch() {
-    if (!searchRequest) return;
-    searchRequest.abort();
-    searchRequest = null;
-    searching = false;
-    element('search-form').classList.remove('busy');
-    element('search').disabled = false;
-    updateControls();
-}
-
-// Only submit complete queries on Enter or an explicit click. Neither
-// ordinary typing nor leaving an address field sends it to the geocoder.
-async function lookup(query, country = '', reverse = null) {
-    if (Date.now() - lastLookup < 1000) {
-        mapNote('Wait a moment before searching again.');
-        return;
-    }
-    lastLookup = Date.now();
-    cancelSearch();
-    const controller = new AbortController();
-    searchRequest = controller;
-    const timeout = setTimeout(() => controller.abort(), 10000);
-    searching = true;
-    element('search').disabled = true;
-    element('search-form').classList.add('busy');
-    updateControls();
-    try {
-        const url = new URL(reverse ? 'https://nominatim.openstreetmap.org/reverse' :
-            'https://nominatim.openstreetmap.org/search');
-        url.search = new URLSearchParams({format: 'jsonv2', addressdetails: 1});
-        if (reverse) {
-            url.searchParams.set('lat', reverse.lat.toFixed(3));
-            url.searchParams.set('lon', reverse.lng.toFixed(3));
-            url.searchParams.set('zoom', 16);
-        } else {
-            const zip = isPostalCode(query);
-            const plusFour = /^\d{5}-\d{4}$/.test(query);
-            url.searchParams.set(zip ? 'postalcode' : 'q', plusFour ? query.slice(0, 5) : query);
-            url.searchParams.set('limit', zip ? 5 : 1);
-            if (plusFour) country = 'US';
-            if (country) url.searchParams.set('countrycodes', country.toLowerCase());
-        }
-        const response = await fetch(url, {
-            signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store'
-        });
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        // Postal codes overlap across countries. Prefer a local match
-        // when supplied, without filtering out other countries.
-        const local = !reverse && isPostalCode(query) && data.find(item =>
-            item.address?.country_code?.toUpperCase() === roadCountry);
-        const result = reverse ? data : local || data[0];
-        if (searchRequest !== controller) return;
-        if (!result || !String(result.lat ?? '').trim() || !String(result.lon ?? '').trim() ||
-            !validPoint(+result.lat, +result.lon)) {
-            mapNote('No matching place found. Try including the city and country.');
-            return;
-        }
-        return result;
-    } catch {
-        if (searchRequest === controller) mapNote('Search unavailable. Enter coordinates or double-click the map.');
-    } finally {
-        clearTimeout(timeout);
-        if (searchRequest === controller) cancelSearch();
-    }
-}
-
 async function searchPoint(input) {
+    cancelPosition();
     const query = input.value.trim();
     if (!query) return;
     const coords = parsePoint(query);
@@ -251,9 +297,9 @@ async function searchPoint(input) {
     const result = await lookup(query);
     if (!result || input.value.trim() !== query) return;
     showView('point');
-    selectPoint(+result.lat, +result.lon, true, result.address);
+    selectPoint(result.lat, result.lng, true, result);
     const search = element('place');
-    search.value = search.dataset.match = result.display_name || query;
+    search.value = search.dataset.match = result.display_name || result.name || query;
 }
 
 function handleKeyDown(event) {
@@ -300,10 +346,9 @@ function initializeMap() {
     map.setMinZoom(worldZoom());
     showWorld();
     const styles = element('layer');
-    styles.add(new Option('Auto', 'auto'));
     for (const name of Object.keys(layers)) styles.add(new Option(name, name));
+    styles.value = 'OpenStreetMap';
     updateLayer();
-    document.addEventListener('themechange', updateLayer);
     // Adding and subtracting a zoom step can leave a fractional remainder.
     const atWorldZoom = zoom => zoom <= map.getMinZoom() + 1e-8;
     const updateWorldControls = () => {
@@ -332,7 +377,9 @@ function initializeMap() {
         showView('point');
         selectPoint(pos.lat, pos.lng);
     });
-    element('recenter').addEventListener('click', () => {
+    element('fit-map').addEventListener('click', () => {
+        cancelPosition();
+        toggleLayers(false);
         if (view === 'route' && track.length) fitRoute();
         else if (marker) centerPoint(marker.getLatLng());
         else showWorld();
@@ -403,6 +450,7 @@ function initializeWorkspace() {
     }
     initializeUnits();
     updateLocationPrompt(roadCountry);
+    if (map) initializeLocation();
     // Optional fuel features cannot prevent map and route startup.
     try { initializeFuel(); } catch (error) {
         console.error('Fuel controls unavailable', error);

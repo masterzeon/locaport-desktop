@@ -27,8 +27,25 @@ Map data and tile provider attributions appear on the map.
 
 On 2026-12-28 the LocaPort contributors added the desktop status window
 and compiled application icons from the existing LocaPort web mark.
-Desktop controls use Python's Tkinter and Tcl/Tk. The Tcl and Tk notices
-ship in src/static/vendor/tcltk/ and are linked from About.
+The v1.1.1 desktop controls used Python's Tkinter and Tcl/Tk. The Tcl and
+Tk notices remain in src/static/vendor/tcltk/.
+
+On 2026-12-28 the LocaPort contributors moved the same workspace into a
+Qt WebEngine window and replaced the local web server with in-process
+request handling. This build uses Qt for Python (PySide6 and Shiboken),
+Qt 6 and Qt WebEngine from The Qt Company and contributors. Qt WebEngine
+contains Chromium and other third-party code under their own licenses.
+Qt for Python source and licensing information
+https://code.qt.io/cgit/pyside/pyside-setup.git/
+https://doc.qt.io/qtforpython-6/licenses.html
+Qt source, licensing and third-party notices
+https://code.qt.io/cgit/qt/
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+https://doc.qt.io/qt-6/qtwebengine-licensing.html
+
+On 2026-12-29 the LocaPort contributors added optional one-time computer
+location via Qt Positioning, restricted the embedded renderer's network
+access and strengthened device session checks.
 
 On 2026-12-28 the LocaPort contributors added verified HTTPS for developer
 image personalization. The Apple Inc. Root certificate (Apple Root CA)
@@ -46,6 +63,11 @@ discovery, appearance settings and international fuel prices. The app
 filters and reformats fuel data from https://openvan.camp/ under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). Australian station data
 comes from https://projectzerothree.info/.
+
+On 2026-12-29 the LocaPort contributors added a place chooser to map,
+point and fuel searches. Search results use © OpenStreetMap contributors
+data under the Open Database License (https://www.openstreetmap.org/copyright)
+through Nominatim (https://operations.osmfoundation.org/policies/nominatim/).
 
 Automatic road units, saved defaults and individual unit menus were added on
 2026-12-28. Offline region lookup uses @rapideditor/country-coder 6.0.0

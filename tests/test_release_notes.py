@@ -15,8 +15,8 @@ class ReleaseNotesTests(unittest.TestCase):
         self.dist = Path(temp.name)
         self.tag = "v3.2.1"
         self.names = [
-            "LocaPort-arm-v3.2.1.dmg",
-            "LocaPort-x86-v3.2.1.dmg",
+            "LocaPort-macos-arm64-v3.2.1.dmg",
+            "LocaPort-macos-x64-v3.2.1.dmg",
             "LocaPort-macos-arm64-v3.2.1.app.zip",
             "LocaPort-macos-x64-v3.2.1.app.zip",
             "LocaPort-Windows-v3.2.1.exe",

@@ -1,4 +1,4 @@
-// Local route and bookmark data stays in this tab until explicitly exported.
+// Local route and bookmark data stays in this window until explicitly exported.
 'use strict';
 
 const POINT_LIMIT = 25000;
@@ -14,6 +14,7 @@ function validPoint(lat, lng) {
 }
 
 function showView(next) {
+    cancelPosition();
     if (view === 'route' && next !== view) {
         pauseRoute();
         drawMode(false);
@@ -36,7 +37,7 @@ function editPoint(index = -1) {
     if (!point) return;
     if (index < 0 && saved.length >= SAVE_LIMIT) return mapNote('Saved location limit reached.');
     editing = index;
-    element('point-name').value = point.name || '';
+    element('point-name').value = point.name || (index < 0 && selectedAddress?.name?.slice(0, 100)) || '';
     element('point-note').value = point.description || '';
     element('delete-point').hidden = index < 0;
     element('save-dialog').showModal();
@@ -70,7 +71,7 @@ function renderSaved() {
         L.marker([point.lat, point.lng], {icon, title: point.name}).bindTooltip(label)
             .on('click', pick).on('contextmenu', () => editPoint(index)).addTo(savedLayer);
     }
-    element('saved-help').textContent = saved.length ? 'Saved in this tab. Export to keep a copy.'
+    element('saved-help').textContent = saved.length ? 'Saved in this window. Export to keep a copy.'
         : 'Save a point from the map or import a GPX, KML or GeoJSON file.';
     updateTrackControls();
 }
