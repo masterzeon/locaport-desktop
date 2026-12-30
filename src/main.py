@@ -22,7 +22,7 @@ from werkzeug.exceptions import BadRequest
 
 if __package__:
     from . import desktop, fuel, fuel_money, station_search, stations
-    from .app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from .app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from .devices import DeviceSession, SessionChanged, SessionError
     from .transport import CSV_LIMIT, JSON_LIMIT, SESSION_HEADER
 else:
@@ -31,7 +31,7 @@ else:
     import fuel_money
     import station_search
     import stations
-    from app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from devices import DeviceSession, SessionChanged, SessionError
     from transport import CSV_LIMIT, JSON_LIMIT, SESSION_HEADER
 
@@ -71,6 +71,7 @@ def local_requests_only():
 
 @app.after_request
 def browser_policy(response):
+    geocoder = f"https://{GEOCODER_HOST} " if GEOCODER_HOST else ""
     response.headers.update(
         {
             "Content-Security-Policy": (
@@ -80,7 +81,7 @@ def browser_policy(response):
                 "https://*.tile.openstreetmap.fr "
                 "https://tileserver.memomaps.de "
                 "https://server.arcgisonline.com; "
-                "connect-src 'self' https://nominatim.openstreetmap.org "
+                f"connect-src 'self' {geocoder}"
                 "https://routing.openstreetmap.de; "
                 "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
             ),
@@ -446,6 +447,7 @@ def index():
     country = get_user_country()
     return render_template(
         "map.html",
+        geocoder_host=GEOCODER_HOST,
         country_code=country.alpha_2 if country else "",
         app_version_num=APP_VERSION_NUMBER,
     )

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"{% if config.STADIA_ENABLED %} data-stadia{% endif %}{% if config.HOST_LOCATION %} data-host-location{% endif %}>
+<html lang="en" data-geocoder="{{ geocoder_host }}"{% if config.STADIA_ENABLED %} data-stadia{% endif %}{% if config.HOST_LOCATION %} data-host-location{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,6 +12,7 @@
     <script defer src="/static/vendor/country-coder/country-coder.iife.js"></script>
     <script defer src="/static/locaport.js"></script>
     <script defer src="/static/units.js"></script>
+    <script defer src="/static/places.js"></script>
     <script defer src="/static/map.js"></script>
     <script defer src="/static/fuel-display.js"></script>
     <script defer src="/static/fuel.js"></script>
@@ -35,6 +36,7 @@
 </label>
 {%- endmacro %}
 {% set location_prompt = 'Postcode, city, address, or coordinates' %}
+{% set place_hint = 'Search by business, office or landmark name. Include a city for a closer match.' %}
 <main>
     <section class="workspace" aria-label="Location map">
         <div id="map" aria-label="Scroll to zoom or double-click to zoom and choose a location">
@@ -42,7 +44,7 @@
         </div>
         <form id="search-form" class="floating" role="search">
             {{ icon('search') }}
-            <input type="search" id="place" aria-label="{{ location_prompt }}" placeholder="{{ location_prompt }}" autocomplete="off" maxlength="240">
+            <input type="search" id="place" aria-label="{{ location_prompt }}" title="{{ place_hint }}" placeholder="{{ location_prompt }}" autocomplete="off" maxlength="240">
             <button id="search" class="icon-button" title="Search" aria-label="Search">{{ icon('enter') }}</button>
         </form>
         <div id="map-tools">
@@ -112,11 +114,12 @@
                 </div>
                 <div class="field">
                     {{ icon('target') }}
-                    <input id="coordinates" placeholder="{{ location_prompt }}" aria-describedby="location-help" maxlength="240" autocomplete="off" spellcheck="false" enterkeyhint="search">
-                    <button id="find-address" class="icon-button" aria-label="Find address" title="Find address" hidden>{{ icon('search') }}</button>
+                    <input id="coordinates" placeholder="{{ location_prompt }}" title="{{ place_hint }}" aria-describedby="location-help" maxlength="240" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                    <button id="find-address" class="icon-button" aria-label="Find place or address" title="Find place or address" hidden>{{ icon('search') }}</button>
                     <button id="copy" class="icon-button" aria-label="Copy coordinates" title="Copy coordinates" disabled>{{ icon('copy') }}</button>
                 </div>
-                <p id="location-help" role="status">Double-click the map or type a location.</p>
+                <div id="point-match" class="place-match" hidden></div>
+                <p id="location-help" role="status">Search by place name or double-click the map.</p>
             </div>
             <div id="route-view" hidden>
                 <div class="row">
@@ -180,6 +183,11 @@
     {{ caller() }}
 </dialog>
 {% endmacro %}
+{% call modal('place-dialog', 'Choose a place') %}
+    <p id="place-query"></p>
+    <div id="place-choices"></div>
+    <p class="place-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p>
+{% endcall %}
 {% call modal('location-consent', 'Start at your location?') %}
     <p>LocaPort can check this computer’s location once each time it opens. Map providers will see the area you view.</p>
     <p>Opening Fuel prices searches near this pin online by default. You can turn that off in Settings. This won’t move your iPhone.</p>
@@ -280,9 +288,10 @@
             <button class="link" id="fuel-point" type="button" hidden>Use selected point</button>
         </div>
         <div class="field">
-            <input id="fuel-city" maxlength="240" placeholder="{{ location_prompt }}" required autocomplete="off">
+            <input id="fuel-city" maxlength="240" title="{{ place_hint }}" placeholder="{{ location_prompt }}" required autocomplete="off">
             <button class="icon-button" aria-label="Find nearby stations">{{ icon('search') }}</button>
         </div>
+        <div id="fuel-match" class="place-match" hidden></div>
         <div class="row" id="border-options" hidden>
             <label for="fuel-border">Cross-border</label>
             <select id="fuel-border">

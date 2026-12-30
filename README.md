@@ -69,12 +69,14 @@ On Windows or Linux, or if the switch is still missing, see [LocaPort’s USB re
 
 ## Simulate a location
 
-1. In **Point**, enter a ZIP code, postcode, city, address or coordinate pair and press Enter or click the search icon. Check the matched address above the map. You can also enter coordinates such as `40.7128, -74.0060`, double-click the map or select the blue crosshair. Clear the point field to return to the world view. Use **Map layers → Show pin, route or world** to fit your selection.
+1. In **Point** or the map search bar, enter a place name, ZIP code, postcode, city, address or coordinates such as `40.7128, -74.0060`. Press Enter or click the search icon. For a business, office or landmark, include the city, for example `Starbucks, Seattle, Washington`. If several places match, choose one by address and coordinates. Check the pin before simulating.
 2. Click **Simulate Location** and check Maps on the iPhone. Drag the pin and click **Simulate Location** again to move. While simulating, use the arrow keys outside a text field for small movements.
 3. To follow a route, open **Route → Draw track**, click at least two points and choose **Finish**. Alternatively use **Import file** to load a GPX, KML or GeoJSON track. Choose a speed and click **Play route**. Pausing holds the simulated position.
 4. Click the square **Stop Location** button and confirm that Maps returns to your actual location. Choose **Disconnect**, then **Exit** to close LocaPort.
 
-Use **Save** to name the selected point. **Saved** holds points in the current session only. Choose **Export GeoJSON** to keep a copy of the saved points and route before reloading or exiting.
+You can also double-click the map or select the blue crosshair. Clear the point field to return to the world view. Use **Map layers → Show pin, route or world** to fit your selection.
+
+**Save** suggests the matched place name when available. You can edit it before saving. **Saved** holds points in the current session only. Choose **Export GeoJSON** to keep a copy of the saved points and route before reloading or exiting.
 
 If the connection drops during simulation, reconnect and click **Stop Location**.
 
@@ -98,7 +100,7 @@ Use the appearance control beside Help to choose **Auto (system)**, **Light** or
 
 Scroll over a place or pinch to zoom from the world view. Double-click to select a point and zoom in. The **+** button keeps the selected pin in view. Map tiles need an internet connection. If a layer fails, LocaPort tries [one alternate provider](FAQ.md#the-map-is-blank).
 
-Open **Fuel prices → Stations** to compare prices around a selected point. Without a point, LocaPort uses the centre of a closely zoomed map. At wider zooms the field starts empty. Enter a ZIP code, postcode, city, street address or coordinate pair and press Enter.
+Open **Fuel prices → Stations** to compare prices around a selected point. Without a point, LocaPort uses the centre of a closely zoomed map. At wider zooms the field starts empty. Search by place name, ZIP code, postcode, city, street address or coordinate pair. Choosing a business here centres the fuel search on that branch and leaves the main pin in place.
 
 1. Check the detected country and choose a fuel grade. If the match is wrong, add the country to the address or enter coordinates. LocaPort combines available station reports automatically.
 2. **Radius** starts at **60 miles (96.56 km)**. Enter a different distance and press Enter. Switching between **mi** and **km** converts the same distance. **Reset** restores 60 miles.
@@ -138,7 +140,9 @@ Run from a graphical desktop. The first run downloads the Qt WebEngine runtime. 
 
 Use LocaPort on a trusted computer. Pairing records and developer images can remain on the computer after Exit. Developer image setup may download files from GitHub and send hardware identifiers to Apple's signing service over HTTPS. See the [security and privacy review](docs/security-privacy.md) for details and remaining risks.
 
-Scripts and styles ship with the app. The selected tile provider receives requests for the area you view. Address searches and **View area on map** send the submitted query to OpenStreetMap Nominatim. **Follow walking paths online** sends route segments to routing.openstreetmap.de. Routes and bookmarks are parsed in the app. Station CSVs are processed by the local app and kept in memory until you exit. Device setup may download developer images.
+Scripts and styles ship with the app. The selected tile provider receives requests for the area you view. **Follow walking paths online** sends route segments to routing.openstreetmap.de. Routes and bookmarks are parsed in the app. Station CSVs are processed by the local app and kept in memory until you exit. Device setup may download developer images.
+
+**Place search** uses [OpenStreetMap](https://www.openstreetmap.org/copyright) data through Nominatim by default. No API key is required. Submitted text and **View area on map** queries go online. Typing alone sends nothing. The app keeps the most recent lookup in memory for up to a minute. Use public places and avoid private details. The [public service policy](https://operations.osmfoundation.org/policies/nominatim/) prohibits autocomplete and bulk searches and limits the entire application to one request per second. Each running app spaces requests locally. For deployments with multiple users, [configure a dedicated service](FAQ.md#can-i-use-another-place-search-server).
 
 Opening **Fuel prices** checks [Pumperly](https://geiserx.github.io/Pumperly/reference/api/) for reporting countries and uses your selected point when available. Pumperly searches send a rounded geographic box and grade. In the US and Canada, LocaPort reuses the address from your map search when available. Otherwise it sends the point rounded to three decimal places to OpenStreetMap Nominatim to identify the city. Nominatim also receives submitted ZIP codes and place names. [Gasdip](https://gasdip.com/) receives the city, grade and preferred currency for available listings, plus the state for US listings. LocaPort checks nearby borders and distances locally. Additional city listings use [gasprices.fyi](https://gasprices.fyi/sources/), [Sentinelle Auto](https://groupesentinelle.ca/auto/en/method/) and [GasMap Japan](https://gasmap.jp/about). These providers receive the place name or area identifier and may receive the requested grade. LocaPort requests the latest available rates for each station search from [fxRatesAPI](https://fxratesapi.com/) with [Frankfurter](https://frankfurter.dev/) as a fallback. Currency requests include no location data.
 

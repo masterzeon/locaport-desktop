@@ -108,8 +108,9 @@ test('only device commands carry the current session and a stale tab stops', asy
         calls.push([path, session]);
         if (path === '/connect_device') return Response.json({connected: true},
             {headers: {'X-LocaPort-Session': 'first'}});
-        if (path === '/set_location') return Response.json({session_changed: true, error: 'Session changed'},
-            {status: 409});
+        if (path === '/set_location') return Response.json({
+            session_changed: true, error: 'The device session changed. Refresh and reconnect.'
+        }, {status: 409});
         return Response.json({});
     });
     await app.connectDevice();
@@ -119,6 +120,8 @@ test('only device commands carry the current session and a stale tab stops', asy
     await app.setLocation();
     assert.deepEqual(calls, [['/connect_device', undefined], ['/api/fuel/search', undefined],
         ['/set_location', 'first']]);
+    assert.equal(app.get('device-status').textContent,
+        'Simulation failed. The device session changed. Refresh and reconnect.');
     assert.equal(app.get('set-location').disabled, true);
     assert.equal(app.get('connection-state').textContent, 'Disconnected');
 });

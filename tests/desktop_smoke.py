@@ -1,5 +1,6 @@
 """Exercise the actual Qt renderer on a desktop or a Linux virtual display."""
 
+import asyncio
 import os
 import socket
 import subprocess
@@ -13,6 +14,11 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWebEngineCore import QWebEngineProfile
 
 from src import desktop, main
+
+if __package__:
+    from .test_smoke import SimulatedPhone
+else:
+    from test_smoke import SimulatedPhone
 
 # Drive the existing controls. No test-specific bridge or browser debug port.
 EXERCISE = r"""
@@ -43,11 +49,12 @@ EXERCISE = r"""
         throw Error('retry location');
     }
     await connectDevice();
-    if (!connected || deviceSession !== 'session-test') throw Error('session');
+    if (!connected || !deviceSession) throw Error('session');
     selectPoint(40, -74, true);
     await setLocation();
     if (!simulating) throw Error('simulation');
     await stopLocation();
+    if (!connected || simulating) throw Error('stop');
     const csv = await (await fetch('/static/stations.csv')).text();
     const response = await fetch('/api/fuel/import', {
         method:'POST', headers:{'Content-Type':'text/csv'},
@@ -64,7 +71,7 @@ EXERCISE = r"""
 """
 
 
-class NativeDesktopTests(unittest.TestCase):
+class NativeDesktopTests(SimulatedPhone, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = desktop.application()
@@ -82,30 +89,13 @@ class NativeDesktopTests(unittest.TestCase):
                     check=True,
                 )
 
-    def device(self, operation, *args, **kwargs):
-        if operation == main.devices.discover:
-            info = {
-                "Identifier": "fake",
-                "DeviceName": "Test phone",
-                "ConnectionType": "USB",
-            }
-            return {"test": {"USB": [info]}}
-        if operation == main.devices.connect:
-            return {
-                "connected": True,
-                "transport": "USB",
-                "session": "session-test",
-            }
-        if operation == main.devices.simulate:
-            self.calls.append((args, kwargs.get("session")))
-        if operation == main.devices.disconnect:
-            self.disconnected = True
-        return {}
-
-    def exercise(self, *, via_exit):
-        self.calls = []
-        self.disconnected = False
-        self.enterContext(patch.object(main.devices, "call", self.device))
+    def exercise(self, *, via_exit, transport):
+        # A fixed token would hide changes made by the renderer to headers.
+        self.prepare_phone()
+        self.list_devices.return_value[0].connection_type = transport
+        # Start asyncio before the bind guard. Its internal wakeup sockets
+        # can require a local bind on Windows.
+        self.session.call(asyncio.sleep, 0)
         # Any Python web server, including one with a dynamic port, fails.
         self.enterContext(
             patch.object(socket.socket, "bind", side_effect=AssertionError)
@@ -187,15 +177,16 @@ class NativeDesktopTests(unittest.TestCase):
         limit.stop()
         self.assertEqual(status, 0, state)
         self.assertEqual(state, "export")
-        self.assertEqual(self.calls, [((40, -74), "session-test")])
+        self.simulator.set.assert_awaited_once_with(40, -74)
+        self.simulator.clear.assert_awaited_once()
         self.assertEqual(window.exited, via_exit)
-        self.assertEqual(self.disconnected, via_exit)
+        self.assertEqual(self.session._session is None, via_exit)
 
     def test_window_close(self):
-        self.exercise(via_exit=False)
+        self.exercise(via_exit=False, transport="Network")
 
     def test_exit_button(self):
-        self.exercise(via_exit=True)
+        self.exercise(via_exit=True, transport="USB")
 
 
 def check_preferences(folder, mode):

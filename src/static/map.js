@@ -2,7 +2,6 @@
 'use strict';
 
 let map, marker, tiles, noteTimer, tileTimer;
-let searchRequest;
 let selectedAddress;
 let pendingPosition = null;
 let worldView = false;
@@ -229,29 +228,39 @@ function fitRoute() {
     useLocationUnits(...track[0]);
 }
 
-function clearMarker() {
+function clearPlaceMatch() {
+    if (!selectedAddress) return;
+    map?.attributionControl.removeAttribution(osm);
     selectedAddress = null;
+    const search = element('place');
+    if (search.value === search.dataset.match) search.value = '';
+    delete search.dataset.match;
+    renderPlace(element('point-match'), null);
+}
+
+function clearMarker() {
     marker?.remove();
     marker = null;
     element('crosshair').hidden = !map || drawing;
     if (map && !element('coordinates').value.trim() && !drawing) {
-        const search = element('place');
-        if (search.value === search.dataset.match) search.value = '';
         showWorld();
     }
 }
 
-function selectPoint(lat, lng, center = false, address = null) {
+function selectPoint(lat, lng, center = false, place = null) {
     if (!validPoint(lat, lng)) return;
     cancelPosition();
     cancelSearch();
-    const search = element('place');
-    if (search.value === search.dataset.match) search.value = '';
+    clearPlaceMatch();
     const point = [lat, lng];
     setCoordinates(lat.toFixed(6), lng.toFixed(6));
     const input = element('coordinates');
     input.dataset.match = input.value;
-    selectedAddress = address && {lat: +lat.toFixed(6), lng: +lng.toFixed(6), address};
+    if (place) {
+        selectedAddress = {...place, lat: +lat.toFixed(6), lng: +lng.toFixed(6)};
+        renderPlace(element('point-match'), place);
+        map?.attributionControl.addAttribution(osm);
+    }
     useLocationUnits(lat, lng);
     if (!map) return;
     element('crosshair').hidden = true;
@@ -274,74 +283,6 @@ function selectPoint(lat, lng, center = false, address = null) {
     if (center) centerPoint(point, Math.max(13, map.getZoom()));
 }
 
-let lastLookup = 0;
-function cancelSearch() {
-    if (!searchRequest) return;
-    searchRequest.abort();
-    searchRequest = null;
-    searching = false;
-    element('search-form').classList.remove('busy');
-    element('search').disabled = false;
-    updateControls();
-}
-
-// Only submit complete queries on Enter or an explicit click. Neither
-// ordinary typing nor leaving an address field sends it to the geocoder.
-async function lookup(query, country = '', reverse = null) {
-    if (Date.now() - lastLookup < 1000) {
-        mapNote('Wait a moment before searching again.');
-        return;
-    }
-    lastLookup = Date.now();
-    cancelSearch();
-    const controller = new AbortController();
-    searchRequest = controller;
-    const timeout = setTimeout(() => controller.abort(), 10000);
-    searching = true;
-    element('search').disabled = true;
-    element('search-form').classList.add('busy');
-    updateControls();
-    try {
-        const url = new URL(reverse ? 'https://nominatim.openstreetmap.org/reverse' :
-            'https://nominatim.openstreetmap.org/search');
-        url.search = new URLSearchParams({format: 'jsonv2', addressdetails: 1});
-        if (reverse) {
-            url.searchParams.set('lat', reverse.lat.toFixed(3));
-            url.searchParams.set('lon', reverse.lng.toFixed(3));
-            url.searchParams.set('zoom', 16);
-        } else {
-            const zip = isPostalCode(query);
-            const plusFour = /^\d{5}-\d{4}$/.test(query);
-            url.searchParams.set(zip ? 'postalcode' : 'q', plusFour ? query.slice(0, 5) : query);
-            url.searchParams.set('limit', zip ? 5 : 1);
-            if (plusFour) country = 'US';
-            if (country) url.searchParams.set('countrycodes', country.toLowerCase());
-        }
-        const response = await fetch(url, {
-            signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store'
-        });
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        // Postal codes overlap across countries. Prefer a local match
-        // when supplied, without filtering out other countries.
-        const local = !reverse && isPostalCode(query) && data.find(item =>
-            item.address?.country_code?.toUpperCase() === roadCountry);
-        const result = reverse ? data : local || data[0];
-        if (searchRequest !== controller) return;
-        if (!result || !String(result.lat ?? '').trim() || !String(result.lon ?? '').trim() ||
-            !validPoint(+result.lat, +result.lon)) {
-            mapNote('No matching place found. Try including the city and country.');
-            return;
-        }
-        return result;
-    } catch {
-        if (searchRequest === controller) mapNote('Search unavailable. Enter coordinates or double-click the map.');
-    } finally {
-        clearTimeout(timeout);
-        if (searchRequest === controller) cancelSearch();
-    }
-}
-
 async function searchPoint(input) {
     cancelPosition();
     const query = input.value.trim();
@@ -356,9 +297,9 @@ async function searchPoint(input) {
     const result = await lookup(query);
     if (!result || input.value.trim() !== query) return;
     showView('point');
-    selectPoint(+result.lat, +result.lon, true, result.address);
+    selectPoint(result.lat, result.lng, true, result);
     const search = element('place');
-    search.value = search.dataset.match = result.display_name || query;
+    search.value = search.dataset.match = result.display_name || result.name || query;
 }
 
 function handleKeyDown(event) {

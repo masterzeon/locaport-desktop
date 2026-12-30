@@ -64,6 +64,11 @@ filters and reformats fuel data from https://openvan.camp/ under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). Australian station data
 comes from https://projectzerothree.info/.
 
+On 2026-12-29 the LocaPort contributors added a place chooser to map,
+point and fuel searches. Search results use © OpenStreetMap contributors
+data under the Open Database License (https://www.openstreetmap.org/copyright)
+through Nominatim (https://operations.osmfoundation.org/policies/nominatim/).
+
 Automatic road units, saved defaults and individual unit menus were added on
 2026-12-28. Offline region lookup uses @rapideditor/country-coder 6.0.0
 by the country-coder contributors. Its ISC license and the bundled

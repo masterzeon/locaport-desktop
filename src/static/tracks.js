@@ -37,7 +37,7 @@ function editPoint(index = -1) {
     if (!point) return;
     if (index < 0 && saved.length >= SAVE_LIMIT) return mapNote('Saved location limit reached.');
     editing = index;
-    element('point-name').value = point.name || '';
+    element('point-name').value = point.name || (index < 0 && selectedAddress?.name?.slice(0, 100)) || '';
     element('point-note').value = point.description || '';
     element('delete-point').hidden = index < 0;
     element('save-dialog').showModal();

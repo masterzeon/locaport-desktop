@@ -98,13 +98,25 @@ If Bonjour discovery is unavailable but the phone is reachable, append `--wifiho
 
 The app looks for phones over USB and the local network. Connecting may download a developer image from GitHub. For a personalized image, the device library sends hardware information including a unique chip identifier to Apple over verified HTTPS. If signing fails, check your clock and access to gs.apple.com. Do not disable certificate checks. Pairing records can persist after Exit.
 
-Map providers see the requested map area and your IP address. Address and postcode searches go to OpenStreetMap Nominatim. Use public places and avoid entering confidential addresses. Online walking routes send the endpoints of each leg. Opening Fuel prices normally searches your map pin or the centre of a close-up view. To prefill the field without sending a location, turn off **Search the map location automatically** in Settings and save. You can still search explicitly. Fetching the list of markets and exchange rates does not require coordinates.
+Map providers see the requested map area and your IP address. Place names, addresses and postcode searches go to OpenStreetMap Nominatim by default. Use public places and avoid entering confidential addresses. Online walking routes send the endpoints of each leg. Opening Fuel prices normally searches your map pin or the centre of a close-up view. To prefill the field without sending a location, turn off **Search the map location automatically** in Settings and save. You can still search explicitly. Fetching the list of markets and exchange rates does not require coordinates.
 
 Bookmarks, imported routes and station CSVs stay in memory for this session. Viewing those locations can still request map tiles. Export any work you want to keep before exiting. LocaPort saves preferences and may cache map imagery in your local app profile.
 
+## Can I search for a business or office by name?
+
+Use the map search bar, **Point** or **Fuel prices → Stations**. Enter a name and city such as `British Museum, London`, then press Enter or click Search. When several places match, compare the addresses and coordinates. Click a result or use Tab and Enter. Escape cancels the choice. A single match opens directly. Choosing a place never starts simulation.
+
+Search returns up to eight matches from [OpenStreetMap](https://www.openstreetmap.org/copyright). A chain can have more branches than the list shows. Add a street, postcode or country to narrow the results. Some businesses and individual offices are missing, and a pin can mark the centre of a building. Check the map and drag the pin if needed. You can always enter latitude and longitude directly.
+
+## Can I use another place search server?
+
+LocaPort defaults to OpenStreetMap Nominatim. Its [public service policy](https://operations.osmfoundation.org/policies/nominatim/) limits usage to one request per second across the application, prohibits autocomplete and bulk queries, and asks you to keep private information out of searches. Separate installations cannot coordinate that limit.
+
+For a shared deployment, set `LOCAPORT_NOMINATIM_HOST` before launching LocaPort to the DNS name of a trusted Nominatim-compatible server, for example `search.example.org`. Use a hostname only. The server must support HTTPS, allow the app to read responses via CORS and serve `/search` and `/reverse`. It receives submitted queries and any rounded fuel location lookups. An empty or invalid host disables online geocoding. Unset the variable and restart to restore the public service.
+
 ## The app says Connected but Simulate Location is gray
 
-Wait for the location service ready message. In **Point**, type a street address and press Enter or click the search icon. Include a city and country if the result is ambiguous. Check the matched address above the map. The button becomes available after the address resolves to a point.
+Wait for the location service ready message. In **Point**, type a place name or street address and press Enter or click the search icon. Include a city and country if the result is ambiguous. Check the matched address above the map. The button becomes available after the address resolves to a point.
 
 Without internet access, double-click the map or enter coordinates such as `40.7128, -74.0060`. Latitude must be between -90 and 90 and longitude between -180 and 180.
 

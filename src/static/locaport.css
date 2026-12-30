@@ -184,6 +184,7 @@ footer .link { color: var(--muted); font-size: 12px; }
 }
 #search-form .icon { width: 21px; height: 21px; }
 #search-form input { font-size: 15px; }
+#place:not(:focus) { text-overflow: ellipsis; }
 #search-form #search { background: var(--wash); width: 30px; height: 28px; border-radius: 7px; }
 #search .icon { width: 16px; height: 16px; }
 #map-note { top: auto; bottom: 34px; height: auto; padding: 10px 16px; width: max-content; max-width: calc(100% - var(--offset) - 154px); font-size: 13px; text-align: center; }
@@ -236,6 +237,20 @@ dialog > .row { margin-bottom: 12px; }
 dialog label { margin: 14px 0 6px; }
 dialog p, dialog textarea { margin: 12px 0; }
 dialog textarea { height: auto; padding: 10px; resize: vertical; }
+#place-dialog { width: min(470px, 94vw); }
+#place-query { overflow-wrap: anywhere; }
+#place-choices { display: grid; gap: 6px; max-height: 55vh; overflow: auto; padding: 5px; margin: -5px; }
+.place-match {
+    display: grid; gap: 3px; justify-content: stretch; text-align: left;
+    overflow-wrap: anywhere; color: var(--muted); font-size: 13px; font-weight: 400;
+}
+.place-match strong { font-size: 14px; color: var(--text); }
+.place-match small { font-size: 12px; font-variant-numeric: tabular-nums; }
+#place-choices button { padding: 12px 14px; background: var(--wash); }
+#place-choices button:is(:hover, :focus-visible) { background: var(--tint); }
+#place-choices button:is(:hover, :focus-visible) strong { color: var(--accent); }
+#fuel-match { margin-top: 8px; }
+.place-credit { text-align: center; font-size: 12px; margin: 16px 0 0; }
 .credits { line-height: 1.75; color: var(--muted); }
 .credits a, dialog a { color: var(--accent); }
 #developerModeRequiredModal { width: min(450px, 94vw); }

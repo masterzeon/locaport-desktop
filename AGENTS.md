@@ -200,3 +200,21 @@ Keep secrets, device identifiers and personal location data out of this file.
   The native window issued one live search when opened near a synthetic US
   test point. It returned 106 stations despite one provider connection error.
   Both verified packages and the sample screenshot are in dist/fuel-preview/.
+- 2026-12-29. On local dev v1.1.2, Qt lowercased the session response
+  header and the first simulation failed on all six USB and Wi-Fi trials.
+  Lowercase hex retains 24 random bytes and passes strict session checks.
+  All six trials now pass. Keep the native tests on real session handling
+  with simulated phone drivers. Apple Silicon passed 107 Python, 16 Node,
+  43 Chromium and 3 Qt tests. The DMG and ZIP in dist/session-preview/
+  passed signature, content, checksum and offline startup checks. Physical
+  phone verification is outstanding. No remote or release changes.
+- 2026-12-29. Local dev v1.1.2 uses src/static/places.js for the map,
+  Point and Stations. Text searches return up to eight OpenStreetMap
+  matches. Show untrusted names as text. Keep coordinate entry local and
+  never send keystrokes or viewport bounds for place searches. The last
+  lookup stays in memory for a minute. See the FAQ for the public service
+  limits and LOCAPORT_NOMINATIM_HOST. Use a dedicated server for scale.
+  Apple Silicon passed 108 Python, 16 Node, 46 Chromium and 3 native tests.
+  Live business and post office queries each returned eight matches. A
+  selected US branch gave 131 station reports in a live sample. No phone
+  or personal location was used. Preview files go in dist/poi-preview/.

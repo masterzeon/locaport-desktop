@@ -39,11 +39,11 @@ from shiboken6 import delete, isValid
 
 if __package__:
     from . import transport
-    from .app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from .app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from .host_position import PositionRequest
 else:
     import transport
-    from app_info import APP_DIR, APP_VERSION_NUMBER, ROOT
+    from app_info import APP_DIR, APP_VERSION_NUMBER, GEOCODER_HOST, ROOT
     from host_position import PositionRequest
 
 logger = logging.getLogger("LocaPort")
@@ -263,7 +263,7 @@ class NetworkPolicy(QWebEngineUrlRequestInterceptor):
             return
         paths = self.endpoints.get(url.authority(), ())
         allowed = url.path().startswith(paths)
-        if url.authority() == "nominatim.openstreetmap.org":
+        if GEOCODER_HOST and url.authority() == GEOCODER_HOST:
             allowed = url.path() in ("/search", "/reverse")
         if (
             self.offline

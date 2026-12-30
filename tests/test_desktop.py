@@ -9,11 +9,47 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from PySide6.QtCore import QUrl
 
-from src import desktop, main, transport
+from src import app_info, desktop, main, transport
 from src.devices import DeviceSession
 
 
 class DesktopTests(unittest.TestCase):
+    def test_custom_geocoder_is_a_single_https_host(self):
+        for invalid in (
+            "invalid/path",
+            "example.org; script-src *",
+            "user@example.org",
+            "http://example.org",
+            "example.org:443",
+            "127.0.0.1",
+        ):
+            with patch.dict(os.environ, LOCAPORT_NOMINATIM_HOST=invalid):
+                self.assertEqual(app_info.geocoder_host(), "")
+        host = "search.example.org"
+        with patch.dict(os.environ, LOCAPORT_NOMINATIM_HOST=host.upper()):
+            self.assertEqual(app_info.geocoder_host(), host)
+        with (
+            patch.object(main, "GEOCODER_HOST", host),
+            patch.object(desktop, "GEOCODER_HOST", host),
+        ):
+            page = main.app.test_client().get("/")
+            policy = page.headers["Content-Security-Policy"]
+            self.assertIn('data-geocoder="search.example.org"', page.text)
+            self.assertIn("https://" + host, policy)
+            self.assertNotIn("nominatim.openstreetmap.org", policy)
+            desktop_policy = desktop.NetworkPolicy(None, smoke=False)
+            for url, blocked in [
+                ("https://search.example.org/search", False),
+                ("https://search.example.org/reverse", False),
+                ("https://search.example.org/admin", True),
+                ("https://nominatim.openstreetmap.org/search", True),
+            ]:
+                info = Mock()
+                info.requestUrl.return_value = QUrl(url)
+                info.requestMethod.return_value = b"GET"
+                desktop_policy.interceptRequest(info)
+                self.assertEqual(info.block.called, blocked)
+
     def test_skip_browser_profile_search_and_keep_other_qt_flags(self):
         key = "QTWEBENGINE_CHROMIUM_FLAGS"
         with patch.dict(os.environ, {key: "--disable-gpu"}):

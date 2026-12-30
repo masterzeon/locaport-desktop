@@ -441,6 +441,136 @@ class WorkspaceTests(unittest.TestCase):
         )
         expect(self.find("#save-point")).to_be_disabled()
 
+    def mock_named_places(self):
+        first = {
+            "name": "Café Central",
+            "display_name": "Café Central, Calle Norte 1, Madrid",
+            "lat": "40.420",
+            "lon": "-3.70",
+            "address": {"country_code": "es", "city": "Madrid"},
+        }
+        second = dict(
+            first,
+            display_name="Café Central, Calle Sur 2, Madrid",
+            lat="40.408",
+            lon="-3.71",
+        )
+
+        def reply(route):
+            self.queries.append(route.request.url)
+            route.fulfill(
+                json=[
+                    None,
+                    dict(first, lat=False),
+                    dict(first, lon="999"),
+                    first,
+                    first,
+                    second,
+                ],
+                headers={"Access-Control-Allow-Origin": self.origin},
+            )
+
+        self.page.route("https://nominatim.openstreetmap.org/**", reply)
+
+    def test_pick_a_branch_from_point_and_map(self):
+        self.mock_named_places()
+        p = self.page
+        p.fill("#coordinates", "Café Central, Madrid")
+        p.press("#coordinates", "Tab")
+        self.assertEqual(self.queries, [])
+        p.click("#find-address")
+        choices = self.find("#place-choices button")
+        expect(choices).to_have_count(2)
+        expect(choices.first).to_be_focused()
+        expect(choices.first).to_contain_text("Calle Norte 1")
+        expect(choices.last).to_contain_text("40.408000, -3.710000")
+        expect(self.find("#save-point")).to_be_disabled()
+        p.keyboard.press("Tab")
+        p.keyboard.press("Enter")
+        expect(self.find("#coordinates")).to_have_value("40.408000, -3.710000")
+        expect(self.find("#point-match")).to_contain_text("Calle Sur 2")
+        expect(self.find("#place")).to_have_value(
+            "Café Central, Calle Sur 2, Madrid"
+        )
+        p.click("#save-point")
+        expect(self.find("#point-name")).to_have_value("Café Central")
+        p.keyboard.press("Escape")
+        p.fill("#place", "Café Central, Madrid")
+        p.press("#place", "Enter")
+        choices.first.click()
+        expect(self.find("#coordinates")).to_have_value("40.420000, -3.700000")
+        self.assertEqual(len(self.queries), 1)
+        self.assertIn("limit=8", self.queries[0])
+        self.assertIn("q=Caf%C3%A9+Central", self.queries[0])
+        self.assertNotIn("viewbox", self.queries[0])
+        self.assertNotIn("countrycodes", self.queries[0])
+        p.fill("#coordinates", "40, -3")
+        p.press("#coordinates", "Enter")
+        expect(self.find("#point-match")).to_be_hidden()
+        expect(self.find("#place")).to_have_value("")
+        self.assertEqual(len(self.queries), 1)
+
+    def test_fuel_place_cancel_and_pick_leave_map_unchanged(self):
+        self.mock_named_places()
+        p = self.page
+        p.click("#fuel-button")
+        p.fill("#fuel-city", "Café Central, Madrid")
+        self.assertFalse(self.queries)
+        p.press("#fuel-city", "Enter")
+        expect(self.find("#place-dialog")).to_be_visible()
+        p.keyboard.press("Escape")
+        expect(self.find("#fuel-result")).to_contain_text("choose a place")
+        self.nearby.assert_not_called()
+        expect(self.find("#fuel-dialog")).to_be_visible()
+        p.press("#fuel-city", "Enter")
+        self.find("#place-choices button").last.click()
+        expect(self.find("#fuel-match")).to_contain_text("Calle Sur 2")
+        expect(self.find("#fuel-match")).to_contain_text("40.408000")
+        expect(self.find("#fuel-result")).to_contain_text("No reports")
+        self.nearby.assert_called_with(
+            "ES", "E5", 40.408, -3.71, stations.RADIUS_KM
+        )
+        self.assertEqual(len(self.queries), 1)
+        expect(self.find("#coordinates")).to_have_value("")
+        self.assertTrue(p.evaluate("marker == null"))
+        p.fill("#fuel-city", "Another place")
+        expect(self.find("#fuel-match")).to_be_hidden()
+
+    def test_single_office_is_text_and_reuses_its_address_for_fuel(self):
+        name = "Office <img src=x onerror=alert(1)>"
+        office = {
+            "name": name,
+            "display_name": name + ", Test Street",
+            "lat": "38.053",
+            "lon": "-84.459",
+            "category": "office",
+            "address": {
+                "country_code": "us",
+                "city": "Lexington",
+                "ISO3166-2-lvl4": "US-KY",
+            },
+        }
+
+        def reply(route):
+            self.queries.append(route.request.url)
+            route.fulfill(
+                json=[office],
+                headers={"Access-Control-Allow-Origin": self.origin},
+            )
+
+        p = self.page
+        p.route("https://nominatim.openstreetmap.org/**", reply)
+        p.fill("#place", "Test Office, Lexington")
+        p.press("#place", "Enter")
+        expect(self.find("#point-match strong")).to_have_text(name)
+        expect(self.find("#point-match img")).to_have_count(0)
+        expect(self.find("#place-dialog")).to_be_hidden()
+        p.click("#fuel-button")
+        expect(self.find("#fuel-match strong")).to_have_text(name)
+        expect(self.find("#fuel-match small")).to_have_count(0)
+        expect(self.find("#fuel-area")).to_contain_text("Lexington, KY")
+        self.assertEqual(len(self.queries), 1)
+
     def test_auto_theme_and_persistent_overrides(self):
         p = self.page
         p.evaluate("localStorage.setItem('locaport-dark', 'false')")

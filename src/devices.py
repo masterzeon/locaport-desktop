@@ -419,7 +419,9 @@ class DeviceSession:
             )
             self._stack = stack.pop_all()
             self._simulator = simulator
-            self._session = secrets.token_urlsafe(24)
+            # Qt WebEngine lowercases custom scheme response headers.
+            # Lowercase hex preserves all 24 random bytes on the round trip.
+            self._session = secrets.token_hex(24)
             return {
                 "session": self._session,
                 "connected": True,

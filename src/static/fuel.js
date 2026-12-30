@@ -15,6 +15,7 @@ function initializeFuel() {
     const action = element('select-fuel');
     const stations = element('fuelStation');
     const cityField = element('fuel-city');
+    const match = element('fuel-match');
     const radius = element('fuel-radius');
     const radiusUnit = element('radius-unit');
     const radiusReset = element('radius-reset');
@@ -276,39 +277,43 @@ function initializeFuel() {
 
     async function findNearby(query) {
         if (!radius.reportValidity()) return;
+        cancelSearch();
         const id = ++generation;
         searchCenter = null;
         resetNearby('Finding location…');
         const point = parsePoint(query);
 
-        stationQuery = query;
+        stationQuery = point ? query : '';
         borderOptions.hidden = true;
         border.value = 'auto';
         marketLabel.textContent = 'Locating…';
-        let center = point, address;
-        // A user can select a map search result and immediately look up
-        // stations. Respect the geocoder's shared one-request/second limit.
-        const waitForLookup = async () => {
-            const wait = lastLookup + 1050 - Date.now();
-            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-            return id === generation;
-        };
+        let center = point;
+        let area = point && [selectedAddress, lastArea].find(item =>
+            item?.lat === point.lat && item.lng === point.lng);
+        renderPlace(match, null);
         if (!point) {
             if (!isPostalCode(query) && !/\p{L}/u.test(query)) {
                 marketLabel.textContent = 'Unknown';
                 return clearPrice('Check the latitude and longitude.');
             }
-            if (!await waitForLookup()) return;
-            const area = await lookup(query);
+            area = await lookup(query);
             if (id !== generation) return;
+            if (area === null) {
+                marketLabel.textContent = 'Auto-detect';
+                return clearPrice('Press Enter to choose a place.');
+            }
             if (!area) {
                 marketLabel.textContent = 'Unknown';
                 return clearPrice('Location unavailable. Include a city and country, or enter coordinates.');
             }
-            center = {lat: +area.lat, lng: +area.lon};
-            address = area.address;
+            center = {lat: area.lat, lng: area.lng};
+            // Returning from another tab should reuse the selected branch.
+            stationQuery = center.lat + ', ' + center.lng;
+            lastArea = area;
         }
-        const code = address?.country_code?.toUpperCase() ||
+        if (area?.name || area?.display_name) renderPlace(match, area, !point);
+        let address = area?.address;
+        const code = (/^[a-z]{2}$/i.test(address?.country_code) && address.country_code.toUpperCase()) ||
             globalThis.countryCoder?.iso1A2Code([center.lng, center.lat], {level: 'territory'});
         if (!code || ![...countries.options].some(item => item.value === code)) {
             countries.value = '';
@@ -331,18 +336,12 @@ function initializeFuel() {
         if (Object.hasOwn(country.grades, grade)) grades.value = grade;
         element('fuel-types').hidden = false;
         display();
-        if (point && citySearch()) {
-            // Reuse the submitted address if this is still the same pin.
-            address = [selectedAddress, lastArea].find(area =>
-                area?.lat === point.lat && area.lng === point.lng)?.address;
-            if (!address) {
-                if (!await waitForLookup()) return;
-                address = (await lookup('', countries.value, point))?.address;
-                if (id !== generation) return;
-            }
+        if (point && citySearch() && !address) {
+            address = (await lookup('', countries.value, point))?.address;
+            if (id !== generation) return;
         }
         if (citySearch() && address?.country_code === code.toLowerCase()) {
-            lastArea = {...center, address};
+            lastArea = {...area, ...center, address};
             center.city = address.city || address.town || address.village || address.municipality;
             center.state = address['ISO3166-2-lvl4']?.split('-')[1];
             center.postcode = address.postcode;
@@ -380,7 +379,7 @@ function initializeFuel() {
         cityField.value = stationQuery;
         if (stationQuery && prices.autoSearch()) findNearby(stationQuery);
         else if (stationQuery) clearPrice('Press Enter to search this location online.');
-        else clearPrice('Enter a location to find stations.');
+        else clearPrice('Enter a location or business name to find stations.');
     }
 
     function chooseStations(keepUnit = false) {
@@ -424,6 +423,8 @@ function initializeFuel() {
     }
 
     async function chooseMode(next, file) {
+        cancelSearch();
+        renderPlace(match, null);
         const id = ++generation;
         const locating = next === 'stations' && pendingPosition?.result;
         mode = next;
@@ -505,6 +506,7 @@ function initializeFuel() {
         else findNearby(query);
     });
     radius.addEventListener('input', () => {
+        cancelSearch();
         editingRadius = true;
         generation++;
         radiusReset.disabled = false;
@@ -515,6 +517,7 @@ function initializeFuel() {
         if (editingRadius && radius.validity.valid) changeRadius(radius.valueAsNumber * factor());
     });
     radiusReset.addEventListener('click', () => {
+        cancelSearch();
         generation++;
         changeRadius(defaultKm);
     });
@@ -531,6 +534,8 @@ function initializeFuel() {
         if (searchCenter) loadNearby(searchCenter);
     });
     cityField.addEventListener('input', () => {
+        cancelSearch();
+        renderPlace(match, null);
         stationQuery = '';
         marketLabel.textContent = 'Auto-detect';
         border.value = 'auto';
@@ -568,7 +573,7 @@ function initializeFuel() {
             map.fitBounds([[box[0], box[2]], [box[1], box[3]]], {
                 paddingTopLeft: [mapOffset() + 20, 72], paddingBottomRight: [50, 20], maxZoom: 13
             });
-        } else centerPoint([+area.lat, +area.lon], city ? 11 : region !== country ? 7 : 5);
+        } else centerPoint([area.lat, area.lng], city ? 11 : region !== country ? 7 : 5);
         mapNote('Showing the area for this average. Double-click to select a point.');
     });
     element('fuel-button').addEventListener('click', () => {
@@ -592,6 +597,8 @@ function initializeFuel() {
     });
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
+        if (mode === 'stations') cancelSearch();
+        renderPlace(match, null);
         generation++;
         lastArea = null;
         stationQuery = cityField.value = filter.value = '';

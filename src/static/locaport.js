@@ -62,9 +62,9 @@ function updateControls() {
     element('stop-location').disabled = element('disconnect').disabled = !connected || stopping || busy;
     element('exit').disabled = stopped || connecting || configuringWifi || stopping || busy;
     element('location-help').textContent = address
-        ? (searching ? 'Looking up address…' : 'Press Enter or click search to find this address.')
+        ? (searching ? 'Looking up place…' : 'Press Enter or click search to find this place.')
         : !point ? (query ? 'Use latitude, longitude. Example: 40.73, -73.99.'
-            : 'Double-click the map or type a location.')
+            : 'Search by business or landmark name, or double-click the map.')
         : !connected ? 'Connect a device to simulate this location.'
         : simulating ? 'Simulation active. Use the arrow keys to move.' : 'Ready to simulate this location.';
     if (typeof updateTrackControls === 'function') updateTrackControls();
@@ -218,11 +218,12 @@ async function setLocation(quiet = false) {
         } while (connected && target);
         if (!quiet && connected && !stopping) statusMessage('Location sent to the device.');
     } catch (error) {
+        const retry = connected ? ' Reconnect to retry.' : '';
         connected = false;
         simulating = false;
         if (typeof pauseRoute === 'function') pauseRoute();
         nextPoint = null;
-        statusMessage('Simulation failed. ' + error.message + ' Reconnect to retry.', true);
+        statusMessage('Simulation failed. ' + error.message + retry, true);
     } finally {
         busy = false;
         updateControls();
@@ -261,6 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     element('device').addEventListener('change', updateControls);
     input.addEventListener('input', () => {
         delete input.dataset.match;
+        clearPlaceMatch();
         cancelSearch();
         updateControls();
         if (!parsePoint(input.value)) clearMarker();

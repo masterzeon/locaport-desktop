@@ -9,6 +9,7 @@
         !element('connect') || !document.querySelector('.panel') ||
         !window.countryCoder || typeof parseFile !== 'function' ||
         typeof initializeFuel !== 'function' || typeof initializeUnits !== 'function' ||
+        typeof lookup !== 'function' || !element('place-dialog') ||
         getComputedStyle(document.querySelector('.panel')).position === 'static') {
         throw new Error('The bundled map workspace did not initialize.');
     }
